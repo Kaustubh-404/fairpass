@@ -19,6 +19,8 @@ export interface EventMeta {
   image?: string;
   category?: Category;
   lang?: 'en' | 'zh';
+  /** Optional display name the organizer typed. Plain metadata: the address is the real identity. */
+  organizer?: string;
 }
 
 const str = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, max) : '');
@@ -51,8 +53,13 @@ export function parseMeta(raw: string): EventMeta {
     image: httpsUrl(j.image),
     category: CATEGORIES.includes(cat) ? cat : undefined,
     lang: j.lang === 'zh' ? 'zh' : j.lang === 'en' ? 'en' : undefined,
+    organizer: str(j.organizer, 80).trim() || undefined,
   };
 }
+
+/** Events titled "[test] …" are rehearsal events: reachable by URL and on the organizer's
+ *  dashboard, but left out of public lists. */
+export const isTestEvent = (e: { title: string }) => /^\s*\[test\]/i.test(e.title);
 
 export interface Rules extends RulesLike {
   organizer: Address;
@@ -136,7 +143,7 @@ export const useEvent = (id: bigint | undefined) =>
 /** The newest `limit` events, newest first. */
 export const useEvents = (limit = 120) => {
   const count = useEventCount();
-  return useQuery({
+  const q = useQuery({
     queryKey: ['events', count.data?.toString(), limit],
     enabled: count.data !== undefined,
     queryFn: async () => {
@@ -147,6 +154,9 @@ export const useEvents = (limit = 120) => {
       return out.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []));
     },
   });
+  // A disabled query reports isLoading = false, so without this the lists would say
+  // "No upcoming events yet" while the event count is still on its way from the chain.
+  return { ...q, isLoading: q.isLoading || count.isPending, isError: q.isError || count.isError };
 };
 
 export const useEventsOf = (organizer: Address | undefined) =>
@@ -310,11 +320,5 @@ export function saleState(e: EventData, now: number): SaleState {
 
 export const isPast = (e: EventData, now: number) => now > e.schedule.end;
 
-export type TicketStatus = 'valid' | 'used' | 'listed' | 'cancelled';
-export function ticketStatus(t: TicketData, e: EventData): TicketStatus {
-  if (t.used) return 'used';
-  if (e.status.cancelled) return 'cancelled';
-  if (t.listedPrice > 0n) return 'listed';
-  return 'valid';
-}
+// Ticket status lives in ./status.ts (one model for the card and the ticket page).
 

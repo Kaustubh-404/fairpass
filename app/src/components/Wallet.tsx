@@ -1,8 +1,8 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useAccount, useConnect, useConnectors, useDisconnect } from 'wagmi';
 import { formatAmount } from '@fairpass/shared';
 import type { Hex } from 'viem';
-import { IS_LOCAL, TOKENS } from '../env';
+import { IS_LOCAL, IS_TESTNET, PAY_SYMBOL, TOKENS } from '../env';
 import { useT } from '../i18n';
 import { useOkbBalance, useTokenBalance } from '../lib/data';
 import { currentDevKey, devAddressOf, devKeys, fundOnFork, switchDevKey } from '../lib/devWallet';
@@ -15,6 +15,54 @@ import { useQueryClient } from '@tanstack/react-query';
 
 const isMobile = () => typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 const okxDeepLink = () => `okx://wallet/dapp/url?dappUrl=${encodeURIComponent(location.href)}`;
+
+/** For people who have never used a wallet: the two things they need, and where help lives. */
+export function FirstTime({ onNavigate, title }: { onNavigate?: () => void; title?: string }) {
+  const t = useT();
+  const id = useId();
+  return (
+    <section className="firsttime" aria-labelledby={id}>
+      <h3 id={id}>{title ?? t('First time? You need 2 things', '第一次用？你需要两样东西')}</h3>
+      <ol>
+        <li>
+          <b>{t('A wallet app, like OKX Wallet', '一个钱包应用，比如 OKX Wallet')}</b>
+          <span className="muted">{t('Free. Your tickets live in it. Any wallet that works on X Layer is fine.', '免费，你的门票就存在里面。任何支持 X Layer 的钱包都可以。')}</span>
+          {isMobile() ? (
+            <a href={okxDeepLink()}>{t('Open this page in OKX Wallet', '在 OKX Wallet 中打开本页')}</a>
+          ) : (
+            <a href="https://www.okx.com/web3" target="_blank" rel="noreferrer noopener">
+              {t('Get OKX Wallet', '下载 OKX Wallet')}
+            </a>
+          )}
+        </li>
+        <li>
+          {IS_TESTNET ? (
+            <>
+              <b>{t(`Test dollars (${PAY_SYMBOL})`, `测试美元（${PAY_SYMBOL}）`)}</b>
+              <span className="muted">
+                {t('Free and worth nothing: after you connect, tap Get test dollars in the wallet menu.', '免费且没有价值：连接后，在钱包菜单里点“领取测试美元”。')}
+              </span>
+            </>
+          ) : (
+            <>
+              <b>{t(`US dollars (${PAY_SYMBOL}) on X Layer`, `X Layer 上的美元（${PAY_SYMBOL}）`)}</b>
+              <span className="muted">
+                {t(
+                  `${PAY_SYMBOL} is a digital US dollar: 1 ${PAY_SYMBOL} = 1 dollar. You need enough for the ticket. No OKB needed: FairPass pays the network fee.`,
+                  `${PAY_SYMBOL} 是数字美元：1 ${PAY_SYMBOL} = 1 美元。够买票就行，不需要 OKB：网络手续费由 FairPass 支付。`,
+                )}
+              </span>
+              {IS_LOCAL && <span className="muted">{t('On this local fork: fund the dev wallet from the wallet menu.', '本地分叉链：可在钱包菜单中给开发钱包充值。')}</span>}
+            </>
+          )}
+        </li>
+      </ol>
+      <a href={href('/help')} onClick={onNavigate}>
+        {t('How FairPass works', 'FairPass 怎么用')}
+      </a>
+    </section>
+  );
+}
 
 export function WalletButton() {
   const t = useT();
@@ -76,7 +124,7 @@ function Connect({ onDone }: { onDone: () => void }) {
         </button>
       ))}
       {list.length === 0 && (
-        <div className="stack" style={{ ['--gap' as string]: '0.6rem' }}>
+        <>
           {isMobile() ? (
             <a className="btn btn--primary btn--block" href={okxDeepLink()}>
               {t('Open in OKX Wallet', '在 OKX Wallet 中打开')}
@@ -84,15 +132,19 @@ function Connect({ onDone }: { onDone: () => void }) {
           ) : (
             <p className="note">{t('No wallet found in this browser.', '此浏览器中没有找到钱包。')}</p>
           )}
-          <a className="btn btn--block" href="https://www.okx.com/web3" target="_blank" rel="noreferrer noopener">
-            {t('Get OKX Wallet', '下载 OKX Wallet')}
-          </a>
-        </div>
+          <FirstTime onNavigate={onDone} />
+        </>
       )}
       {list.length > 0 && isMobile() && (
         <a className="btn btn--quiet" href={okxDeepLink()}>
           {t('Open in OKX Wallet', '在 OKX Wallet 中打开')}
         </a>
+      )}
+      {list.length > 0 && (
+        <details>
+          <summary className="disclose">{t('First time? You need 2 things', '第一次用？你需要两样东西')}</summary>
+          <FirstTime onNavigate={onDone} title={t('What you need', '你需要')} />
+        </details>
       )}
       {IS_LOCAL && dev && (
         <div className="panel stack" style={{ ['--gap' as string]: '0.6rem' }}>

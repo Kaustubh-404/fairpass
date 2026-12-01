@@ -1,22 +1,23 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { formatAmount, maxResaleCents, parseAmount } from '@fairpass/shared';
-import { PAY_SYMBOL } from '../env';
+import { IS_TESTNET, PAY_SYMBOL } from '../env';
 import { useT } from '../i18n';
 import { previewResalePrice } from '../lib/actions';
-import { useEvents, useNow, type EventData } from '../lib/data';
+import { isTestEvent, useEvents, useNow, type EventData } from '../lib/data';
 import { href } from '../lib/router';
 import { useStats } from '../lib/stats';
 import { EventTicket } from '../components/EventTicket';
-import { ChipLink } from '../components/Chip';
 import { Stamp, type VerdictState } from '../components/Stamp';
+import { Spinner } from '../components/Spinner';
 
 export function Landing() {
   const t = useT();
   const now = useNow();
   const events = useEvents(60);
-  const upcoming = (events.data ?? []).filter((e) => e.schedule.end > now && !e.status.cancelled).sort((a, b) => a.schedule.start - b.schedule.start);
-  const sample = (events.data ?? []).find(
+  const listed = (events.data ?? []).filter((e) => !isTestEvent(e));
+  const upcoming = listed.filter((e) => e.schedule.end > now && !e.status.cancelled).sort((a, b) => a.schedule.start - b.schedule.start);
+  const sample = listed.find(
     (e) => !e.free && !e.status.cancelled && e.rules.capCode >= 1 && e.rules.capCode <= 6 && now < e.schedule.start - e.rules.resaleCutoff - 3600,
   );
   return (
@@ -25,8 +26,8 @@ export function Landing() {
         <div>
           <h1 className="hero__title">
             <span>{t('No scalpers.', '没有黄牛。')}</span>
-            <span>{t('Guaranteed refunds.', '退款有保障。')}</span>
-            <span>{t('1% fees.', '手续费 1%。')}</span>
+            <span>{t('Refunds if it’s cancelled or moved.', '取消或改期，可以退款。')}</span>
+            <span>{t('Zero booking fees.', '零订票费。')}</span>
           </h1>
           <p className="hero__lede">
             {t(
@@ -42,6 +43,9 @@ export function Landing() {
               {t('Sell tickets for your event', '为你的活动卖票')}
             </a>
           </div>
+          <p className="hero__org">
+            {t('Organizers pay 1% of the payout, after the show.', '主办方在活动结束后支付结算款的 1%。')}
+          </p>
         </div>
         <ScalperDemo sample={sample} loading={events.isLoading} />
       </section>
@@ -57,7 +61,11 @@ export function Landing() {
           <li>
             <span className="steps__n">1</span>
             <h3>{t('You buy a ticket', '你买票')}</h3>
-            <p>{t(`Pay in ${PAY_SYMBOL} and just confirm in your wallet. No gas, no extra fees.`, `用 ${PAY_SYMBOL} 支付，只需在钱包里确认。无 gas，无额外费用。`)}</p>
+            <p>
+              {IS_TESTNET
+                ? t(`Pay in test dollars (${PAY_SYMBOL}) and just confirm in your wallet. No gas, no extra fees.`, `用测试美元（${PAY_SYMBOL}）支付，只需在钱包里确认。无 gas，无额外费用。`)
+                : t(`Pay in US dollars (${PAY_SYMBOL}) and just confirm in your wallet. No gas, no extra fees.`, `用美元（${PAY_SYMBOL}）支付，只需在钱包里确认。无 gas，无额外费用。`)}
+            </p>
           </li>
           <li>
             <span className="steps__n">2</span>
@@ -135,15 +143,16 @@ function ScalperDemo({ sample, loading }: { sample?: EventData; loading: boolean
   else if (sample) state = live.data === undefined ? 'checking' : live.data ? 'allowed' : 'blocked';
   else state = price > 0n && price <= BigInt(maxCents) * 10_000n ? 'allowed' : 'blocked';
 
+  const cap = formatAmount(BigInt(maxCents) * 10_000n);
   return (
-    <div className="demo" aria-labelledby="demo-title">
+    <section className="demo" aria-labelledby="demo-title">
       <div className="ticket cat-concert">
         <div className="ticket__body">
           <span className="small muted" id="demo-title">
-            {sample ? t('Live on X Layer', 'X Layer 实时') : t('Example ticket', '示例门票')}
+            {sample ? t('Try it: a live ticket on X Layer', '试试看：X Layer 上的真实门票') : t('Try it: an example ticket', '试试看：示例门票')}
           </span>
           <div className="ticket__title">{sample ? sample.title : STATIC.title}</div>
-          <div className="receipt" style={{ marginTop: '0.4rem' }}>
+          <div className="receipt" style={{ marginTop: '0.2rem' }}>
             <div>
               <span>{t('Face value', '票面价')}</span>
               <b>
@@ -164,7 +173,7 @@ function ScalperDemo({ sample, loading }: { sample?: EventData; loading: boolean
         </div>
       </div>
       <form className="demo__form" onSubmit={(e) => e.preventDefault()}>
-        <div className="field">
+        <div className="demo__row">
           <label htmlFor="demo-price">{t('Try to resell it for', '试试以这个价格转售')}</label>
           <div className="affix">
             <input
@@ -180,21 +189,27 @@ function ScalperDemo({ sample, loading }: { sample?: EventData; loading: boolean
         </div>
         <div className="demo__verdict">
           {loading ? (
-            <span className="spinner" />
+            <Spinner />
           ) : (
             <Stamp
               state={state}
-              allowed={t('Allowed', '允许')}
-              blocked={t('Blocked by the Resale chip', '被转售芯片拦下')}
-              checking={t('Asking the chip…', '正在询问芯片…')}
+              allowed={t(`Allowed · within the ${cap} cap`, `允许 · 在 ${cap} 上限内`)}
+              blocked={price !== null && price > BigInt(maxCents) * 10_000n ? t(`Too high · max ${cap}`, `太高 · 最高 ${cap}`) : t('Not allowed now', '现在不允许')}
+              checking={t('Checking…', '正在检查…')}
               idle={t('Enter a price', '请输入价格')}
-              note={sample ? undefined : t('Same rule as the chip, computed here', '与芯片相同的规则，本地计算')}
+              seal="resale"
+              sealNote={sample ? undefined : t('same rule as the Resale chip, worked out here', '与转售芯片相同的规则，在本地计算')}
             />
           )}
         </div>
-        {sample && <ChipLink kind="resale" label={t('Resale chip', '转售芯片')} />}
       </form>
-    </div>
+      <p className="demo__why">
+        {t(
+          `The organizer locked the cap at ${cap} ${symbol} when the event was created. Nobody can raise it, not even them, so scalping doesn’t pay.`,
+          `主办方在创建活动时把上限锁定在 ${cap} ${symbol}。谁都不能提高它，包括主办方自己，所以炒票无利可图。`,
+        )}
+      </p>
+    </section>
   );
 }
 

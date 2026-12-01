@@ -22,18 +22,17 @@ export function Layout({ path, children }: { path: string; children: ReactNode }
     { to: '/org', label: t('Organize', '办活动'), icon: IStage, match: ['/org', '/create', '/scan'] },
   ];
   const current = (m: string[]) => m.some((p) => path === p || path.startsWith(p.endsWith('/') ? p : `${p}/`));
-  return (
+  const skip = (
+    <a className="skip" href="#main" onClick={(e) => (e.preventDefault(), document.getElementById('main')?.focus())}>
+      {t('Skip to content', '跳到正文')}
+    </a>
+  );
+  const envBanner = (
     <>
-      <a className="skip" href="#main" onClick={(e) => (e.preventDefault(), document.getElementById('main')?.focus())}>
-        {t('Skip to content', '跳到正文')}
-      </a>
       {(STAND_IN || IS_TESTNET) && (
         <div className="banner banner--test">
-          {t(
-            'Testnet · rule chips run on a TapeOut-compatible evaluator, bit-for-bit identical to mainnet TapeOut · test dollars have no value',
-            '测试网 · 规则芯片运行在与主网 TapeOut 逐位一致的兼容求值器上 · 测试美元没有价值',
-          )}
-          {IS_LOCAL && t(' · local fork', ' · 本地分叉')}
+          {t('Testnet · test dollars with no real value', '测试网 · 测试美元没有真实价值')}
+          {IS_LOCAL && t(' · local fork', ' · 本地分叉')} · <a href={href('/help')}>{t('How this works', '这是怎么回事')}</a>
         </div>
       )}
       {IS_LOCAL && !(STAND_IN || IS_TESTNET) && (
@@ -41,6 +40,37 @@ export function Layout({ path, children }: { path: string; children: ReactNode }
           {t('Local test fork: nothing here is real money.', '本地测试分叉链：这里没有真实资金。')}
         </div>
       )}
+    </>
+  );
+  const chainBanner = (
+    <>
+      {wrongChain && (
+        <div className="banner banner--warn" role="alert">
+          {t('Your wallet is on another network.', '你的钱包连接的是其他网络。')}
+          <button className="btn btn--ink btn--sm" disabled={isPending} onClick={() => switchChain({ chainId: chain.id })}>
+            {t('Switch to X Layer', '切换到 X Layer')}
+          </button>
+        </div>
+      )}
+    </>
+  );
+  // The door scanner is a tool held at the door: no site header, footer or tab bar to tap by mistake.
+  // The page draws its own top bar with a clear Exit.
+  if (path.startsWith('/scan/'))
+    return (
+      <div className="scanmode">
+        {skip}
+        {envBanner}
+        {chainBanner}
+        <main id="main" tabIndex={-1}>
+          {children}
+        </main>
+      </div>
+    );
+  return (
+    <>
+      {skip}
+      {envBanner}
       <header className="header">
         <div className="wrap header__inner">
           <a className="brand" href={href('/')} aria-label="FairPass, home">
@@ -74,14 +104,7 @@ export function Layout({ path, children }: { path: string; children: ReactNode }
           </div>
         </div>
       </header>
-      {wrongChain && (
-        <div className="banner banner--warn" role="alert">
-          {t('Your wallet is on another network.', '你的钱包连接的是其他网络。')}
-          <button className="btn btn--ink btn--sm" disabled={isPending} onClick={() => switchChain({ chainId: chain.id })}>
-            {t('Switch to X Layer', '切换到 X Layer')}
-          </button>
-        </div>
-      )}
+      {chainBanner}
       <main id="main" tabIndex={-1}>
         {children}
       </main>
@@ -90,6 +113,7 @@ export function Layout({ path, children }: { path: string; children: ReactNode }
           <span>
             <b>FairPass</b> {t('runs on X Layer. No owner, no upgrades, no admin keys.', '运行在 X Layer 上。没有所有者、不可升级、没有管理员密钥。')}
           </span>
+          <a href={href('/help')}>{t('How FairPass works', 'FairPass 怎么用')}</a>
           <a href={href('/verify')}>{t('Verify the chips', '验证规则芯片')}</a>
           <a href={href('/stats')}>{t('Public numbers', '公开数据')}</a>
           <a href={href('/create')}>{t('Create an event', '创建活动')}</a>

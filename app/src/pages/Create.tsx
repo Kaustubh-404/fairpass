@@ -1,6 +1,6 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { Children, cloneElement, isValidElement, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ATTEND_OPTIONS, CAP_OPTIONS, describeRules, formatAmount, maxResaleCents, parseAmount, type RulesLike } from '@fairpass/shared';
+import { ATTEND_OPTIONS, CAP_OPTIONS, describeRules, fmtDuration, formatAmount, maxResaleCents, parseAmount, type RulesLike } from '@fairpass/shared';
 import { zeroAddress } from 'viem';
 import { IS_LOCAL, PAY_SYMBOL, TOKENS } from '../env';
 import { useLang, useT } from '../i18n';
@@ -14,10 +14,11 @@ import { ErrorNote, useRun, Working } from '../components/Flow';
 import { ILock } from '../components/Icons';
 import { useToast } from '../components/Toast';
 import { useConnectSheet } from '../components/Wallet';
-import { RuleGroups } from './EventPage';
+import { EnforcedBy, RuleGroups } from './EventPage';
 
 interface Draft {
   title: string;
+  organizer: string;
   description: string;
   online: boolean;
   venue: string;
@@ -56,6 +57,7 @@ function defaults(): Draft {
   const start = Math.floor(d.getTime() / 1000);
   return {
     title: '',
+    organizer: '',
     description: '',
     online: false,
     venue: '',
@@ -78,10 +80,37 @@ function defaults(): Draft {
 }
 
 type RuleFields = Pick<Draft, 'capCode' | 'royaltyPct' | 'giftsAllowed' | 'cutoffHours' | 'thresholdDays' | 'voluntary' | 'voluntaryDaysBefore' | 'holdHours' | 'attendCode'>;
-const PRESETS: Record<'meetup' | 'concert' | 'workshop', { rules: RuleFields }> = {
+type PresetKey = 'meetup' | 'concert' | 'workshop';
+const PRESET_KEYS: PresetKey[] = ['meetup', 'concert', 'workshop'];
+const PRESETS: Record<PresetKey, { rules: RuleFields }> = {
   meetup: { rules: { capCode: 1, royaltyPct: '0', giftsAllowed: true, cutoffHours: 2, thresholdDays: 1, voluntary: true, voluntaryDaysBefore: 1, holdHours: 24, attendCode: 0 } },
   concert: { rules: { capCode: 3, royaltyPct: '5', giftsAllowed: true, cutoffHours: 1, thresholdDays: 7, voluntary: false, voluntaryDaysBefore: 7, holdHours: 72, attendCode: 3 } },
   workshop: { rules: { capCode: 1, royaltyPct: '0', giftsAllowed: true, cutoffHours: 24, thresholdDays: 1, voluntary: true, voluntaryDaysBefore: 3, holdHours: 48, attendCode: 2 } },
+};
+
+/** Which preset suits a kind of event (sports draws a crowd like a concert; "other" has no default). */
+const presetFor = (c: Category): PresetKey | null => (c === 'meetup' ? 'meetup' : c === 'workshop' ? 'workshop' : c === 'concert' || c === 'sports' ? 'concert' : null);
+const RULE_KEYS = Object.keys(PRESETS.concert.rules) as (keyof RuleFields)[];
+const matchingPreset = (d: Draft): PresetKey | undefined => PRESET_KEYS.find((k) => RULE_KEYS.every((f) => d[f] === PRESETS[k].rules[f]));
+
+/** Field id for each draft key, to move focus to the first problem. */
+const FIELD_ID: Partial<Record<keyof Draft, string>> = {
+  title: 'title',
+  organizer: 'org',
+  description: 'desc',
+  venue: 'venue',
+  link: 'link',
+  image: 'image',
+  price: 'price',
+  capacity: 'capacity',
+  walletLimit: 'wl',
+  start: 'start',
+  end: 'end',
+  doorsOpen: 'doors',
+  saleEnd: 'se',
+  thresholdDays: 'thr',
+  royaltyPct: 'roy',
+  voluntaryDaysBefore: 'vol',
 };
 
 const DRAFT_KEY = 'fairpass:createDraft';
@@ -100,6 +129,7 @@ function buildMetadata(d: Draft, lang: 'en' | 'zh') {
   if (d.online) m.online = true;
   if (d.online && d.link.trim()) m.link = d.link.trim();
   if (d.image.trim()) m.image = d.image.trim();
+  if (d.organizer.trim()) m.organizer = d.organizer.trim();
   m.category = d.category;
   m.lang = lang;
   return JSON.stringify(m);
@@ -146,6 +176,7 @@ function validate(d: Draft, step: number, t: (e: string, z: string) => string, l
     const tb = bytes(d.title.trim());
     if (tb === 0) e.title = t('Give your event a name.', '请填写活动名称。');
     else if (tb > 96) e.title = t('Keep the name under 96 characters.', '名称请控制在 96 个字符以内。');
+    if (d.organizer.trim().length > 80) e.organizer = t('Keep the organizer name under 80 characters.', '主办方名称请控制在 80 个字符以内。');
     if (!d.online && !d.venue.trim()) e.venue = t('Where is it? Add a venue.', '在哪里举办？请填写场地。');
     if (d.image.trim() && !isHttps(d.image.trim())) e.image = t('Use an https:// image link.', '请使用 https:// 开头的图片链接。');
     if (d.online && d.link.trim() && !isHttps(d.link.trim())) e.link = t('Use an https:// link.', '请使用 https:// 开头的链接。');
@@ -208,6 +239,16 @@ export default function Create() {
   });
   const [step, setStep] = useState(0);
   const [showErrors, setShowErrors] = useState(false);
+  const stepHead = useRef<HTMLHeadingElement>(null);
+  const firstRender = useRef(true);
+  // A new step replaces the form: move focus to its heading so it is announced (not on first load).
+  useEffect(() => {
+    if (firstRender.current) {
+      firstRender.current = false;
+      return;
+    }
+    stepHead.current?.focus();
+  }, [step]);
   const [agree, setAgree] = useState(false);
   const run = useRun();
   useEffect(() => {
@@ -224,6 +265,17 @@ export default function Create() {
   const errors = validate(d, step, t, lang);
   const err = (k: keyof Draft) => (showErrors ? errors[k] : undefined);
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD((x) => ({ ...x, [k]: v }));
+  /** Picking the kind of event also picks its rule preset, unless the rules were already customised. */
+  const setCategory = (c: Category) =>
+    setD((x) => {
+      const want = presetFor(c);
+      return want && matchingPreset(x) ? { ...x, category: c, ...PRESETS[want].rules } : { ...x, category: c };
+    });
+  const activePreset = matchingPreset(d);
+  const echo = (v: string) => {
+    const ts = fromLocalInput(v);
+    return ts ? fmtDateTime(ts, lang) : undefined;
+  };
 
   /** Moving the start drags the end, doors and sale end along, keeping their distances. */
   const setStart = (v: string) =>
@@ -257,13 +309,21 @@ export default function Create() {
   });
 
   const steps = [t('Basics', '基本信息'), t('Tickets', '门票'), t('Dates', '日期'), t('Rules', '规则'), t('Review', '确认')];
+  const errorKeys = Object.keys(errors) as (keyof Draft)[];
   const next = () => {
-    if (Object.keys(errors).length) {
+    if (errorKeys.length) {
       setShowErrors(true);
+      // One announcement (the summary below), then focus lands on the first field to fix.
+      const id = FIELD_ID[errorKeys[0]];
+      if (id) setTimeout(() => document.getElementById(id)?.focus(), 0);
       return;
     }
     setShowErrors(false);
     setStep((s) => Math.min(4, s + 1));
+  };
+  const goTo = (i: number) => {
+    setShowErrors(false);
+    setStep(i);
   };
   const face = built ? BigInt(built.priceCents) * 10_000n : 0n;
 
@@ -290,15 +350,15 @@ export default function Create() {
       <ol className="wizard__steps" aria-label={t('Steps', '步骤')}>
         {steps.map((s, i) => (
           <li key={s}>
-            <button
-              type="button"
-              aria-current={i === step ? 'step' : undefined}
-              className={i < step ? 'done' : undefined}
-              disabled={i > step}
-              onClick={() => i < step && setStep(i)}
-            >
-              {i + 1}. {s}
-            </button>
+            {i < step ? (
+              <button type="button" className="done" onClick={() => goTo(i)} aria-label={t(`Back to step ${i + 1}: ${s}`, `返回第 ${i + 1} 步：${s}`)}>
+                {i + 1}. {s}
+              </button>
+            ) : (
+              <span className="wizard__step" aria-current={i === step ? 'step' : undefined}>
+                {i + 1}. {s}
+              </span>
+            )}
           </li>
         ))}
       </ol>
@@ -311,15 +371,22 @@ export default function Create() {
         }}
         noValidate
       >
+        <h2 ref={stepHead} tabIndex={-1} className="pass-heading" style={{ fontSize: 'var(--fs-xl)' }}>
+          <span className="sr-only">{t(`Step ${step + 1} of 5: `, `第 ${step + 1} 步，共 5 步：`)}</span>
+          {steps[step]}
+        </h2>
         {step === 0 && (
           <>
             <Field id="title" label={t('Event name', '活动名称')} error={err('title')}>
               <input id="title" className="input" value={d.title} onChange={(e) => set('title', e.target.value)} maxLength={96} placeholder={t('Friday Jazz at the Warehouse', '周五仓库爵士夜')} />
             </Field>
-            <Field id="cat" label={t('What kind of event', '活动类型')}>
-              <div className="seg" role="group" id="cat" aria-label={t('What kind of event', '活动类型')}>
+            <Field id="org" label={t('Organizer name (optional)', '主办方名称（可选）')} error={err('organizer')} hint={t('Shown on the event page next to your wallet address.', '会显示在活动页面上，旁边是你的钱包地址。')}>
+              <input id="org" className="input" value={d.organizer} onChange={(e) => set('organizer', e.target.value)} maxLength={80} autoComplete="organization" />
+            </Field>
+            <Field id="cat" group label={t('What kind of event', '活动类型')} hint={t('This also picks sensible rules, which you can change in step 4.', '这也会预选一套合适的规则，你可以在第 4 步修改。')}>
+              <div className="seg">
                 {CATEGORIES.map((c) => (
-                  <button type="button" key={c} aria-pressed={d.category === c} onClick={() => set('category', c)}>
+                  <button type="button" key={c} aria-pressed={d.category === c} onClick={() => setCategory(c)}>
                     {{ meetup: t('Meetup', '聚会'), concert: t('Concert', '演出'), workshop: t('Workshop', '工作坊'), sports: t('Sports', '运动'), other: t('Other', '其他') }[c]}
                   </button>
                 ))}
@@ -358,8 +425,8 @@ export default function Create() {
 
         {step === 1 && (
           <>
-            <Field id="kind" label={t('Ticket price', '票价')}>
-              <div className="seg" role="group" id="kind" aria-label={t('Ticket price', '票价')}>
+            <Field id="kind" group label={t('Ticket price', '票价')}>
+              <div className="seg">
                 <button type="button" aria-pressed={!d.free} onClick={() => set('free', false)}>
                   {t('Paid', '付费')}
                 </button>
@@ -402,21 +469,32 @@ export default function Create() {
           <>
             <p className="small muted">{t('Times are in your time zone', '时间按你所在的时区')} ({Intl.DateTimeFormat().resolvedOptions().timeZone}).</p>
             <div className="grid grid--2">
-              <Field id="start" label={t('Starts', '开始')} error={err('start')}>
+              <Field id="start" label={t('Starts', '开始')} error={err('start')} hint={echo(d.start)}>
                 <input id="start" type="datetime-local" className="input" value={d.start} onChange={(e) => setStart(e.target.value)} />
               </Field>
-              <Field id="end" label={t('Ends', '结束')} error={err('end')}>
+              <Field id="end" label={t('Ends', '结束')} error={err('end')} hint={echo(d.end)}>
                 <input id="end" type="datetime-local" className="input" value={d.end} onChange={(e) => set('end', e.target.value)} />
               </Field>
-              <Field id="doors" label={t('Doors open', '开门')} error={err('doorsOpen')} hint={t('Tickets scan only from this time until the end.', '从这个时间到结束前可以扫码入场。')}>
+              <Field
+                id="doors"
+                label={t('Doors open', '开门')}
+                error={err('doorsOpen')}
+                hint={
+                  <>
+                    {echo(d.doorsOpen)}
+                    <br />
+                    {t('Tickets scan only from this time until the end.', '从这个时间到结束前可以扫码入场。')}
+                  </>
+                }
+              >
                 <input id="doors" type="datetime-local" className="input" value={d.doorsOpen} onChange={(e) => set('doorsOpen', e.target.value)} />
               </Field>
             </div>
             <div className="grid grid--2">
-              <Field id="ss" label={t('Sale opens', '开售')}>
+              <Field id="ss" label={t('Sale opens', '开售')} hint={echo(d.saleStart)}>
                 <input id="ss" type="datetime-local" className="input" value={d.saleStart} onChange={(e) => set('saleStart', e.target.value)} />
               </Field>
-              <Field id="se" label={t('Sale closes', '停售')} error={err('saleEnd')}>
+              <Field id="se" label={t('Sale closes', '停售')} error={err('saleEnd')} hint={echo(d.saleEnd)}>
                 <input id="se" type="datetime-local" className="input" value={d.saleEnd} onChange={(e) => set('saleEnd', e.target.value)} />
               </Field>
             </div>
@@ -425,18 +503,24 @@ export default function Create() {
 
         {step === 3 && (
           <>
-            <div className="stack" style={{ ['--gap' as string]: '0.5rem' }}>
-              <span className="small" style={{ fontWeight: 650 }}>
-                {t('Start from a preset', '从预设开始')}
-              </span>
-              <div className="seg" role="group">
-                {(['meetup', 'concert', 'workshop'] as const).map((k) => (
-                  <button type="button" key={k} onClick={() => setD((x) => ({ ...x, ...PRESETS[k].rules }))}>
+            <Field
+              id="preset"
+              group
+              label={t('Start from a preset', '从预设开始')}
+              hint={
+                activePreset
+                  ? t('Rules below follow this preset. Change anything you like.', '下面的规则来自这个预设，可以随意修改。')
+                  : t('You have customised the rules below.', '你已经自定义了下面的规则。')
+              }
+            >
+              <div className="seg">
+                {PRESET_KEYS.map((k) => (
+                  <button type="button" key={k} aria-pressed={activePreset === k} onClick={() => setD((x) => ({ ...x, ...PRESETS[k].rules }))}>
                     {{ meetup: t('Meetup', '聚会'), concert: t('Concert', '演出'), workshop: t('Workshop', '工作坊') }[k]}
                   </button>
                 ))}
               </div>
-            </div>
+            </Field>
             {d.free ? (
               <p className="note">{t('Free tickets can never be resold, and there is no money to refund or pay out.', '免费票永远不能转售，也没有需要退款或结算的钱。')}</p>
             ) : (
@@ -466,7 +550,7 @@ export default function Create() {
                       <select id="cut" className="select" value={d.cutoffHours} onChange={(e) => set('cutoffHours', Number(e.target.value))}>
                         {[0, 1, 2, 6, 24, 48].map((h) => (
                           <option key={h} value={h}>
-                            {h === 0 ? t('At the start', '开始时') : t(`${h} hours before the start`, `开始前 ${h} 小时`)}
+                            {h === 0 ? t('At the start', '开始时') : t(`${fmtDuration(h * 3600, 'en')} before the start`, `开始前 ${fmtDuration(h * 3600, 'zh')}`)}
                           </option>
                         ))}
                       </select>
@@ -484,7 +568,7 @@ export default function Create() {
                 <select id="cut2" className="select" value={d.cutoffHours} onChange={(e) => set('cutoffHours', Number(e.target.value))}>
                   {[0, 1, 2, 6, 24, 48].map((h) => (
                     <option key={h} value={h}>
-                      {h === 0 ? t('At the start', '开始时') : t(`${h} hours before the start`, `开始前 ${h} 小时`)}
+                      {h === 0 ? t('At the start', '开始时') : t(`${fmtDuration(h * 3600, 'en')} before the start`, `开始前 ${fmtDuration(h * 3600, 'zh')}`)}
                     </option>
                   ))}
                 </select>
@@ -507,7 +591,7 @@ export default function Create() {
                     <select id="hold" className="select" value={d.holdHours} onChange={(e) => set('holdHours', Number(e.target.value))}>
                       {[1, 6, 24, 48, 72, 168, 336, 720].map((h) => (
                         <option key={h} value={h}>
-                          {h < 24 ? t(`${h} hour${h > 1 ? 's' : ''} after the end`, `结束后 ${h} 小时`) : t(`${h / 24} day${h > 24 ? 's' : ''} after the end`, `结束后 ${h / 24} 天`)}
+                          {t(`${fmtDuration(h * 3600, 'en')} after the end`, `结束后 ${fmtDuration(h * 3600, 'zh')}`)}
                         </option>
                       ))}
                     </select>
@@ -545,14 +629,59 @@ export default function Create() {
         {step === 4 && rulesLike && built && (
           <>
             <div>
-              <h2 style={{ fontSize: 'var(--fs-2xl)' }}>{d.title}</h2>
-              <p className="small muted">{fmtDateTime(built.p.start, lang)}</p>
+              <h3 style={{ fontSize: 'var(--fs-2xl)' }}>{d.title}</h3>
+              {d.organizer.trim() && (
+                <p className="small">
+                  {t('By', '主办方：')} {d.organizer.trim()}
+                </p>
+              )}
               <p className="small muted">{d.online ? t('Online', '线上') : [d.venue, d.city].filter(Boolean).join(', ')}</p>
-              <p className="small">
-                <b>{d.free ? t('Free', '免费') : t(`${formatAmount(built.p.price)} ${symbol} per ticket`, `每张 ${formatAmount(built.p.price)} ${symbol}`)}</b>
-                {t(`, ${built.p.capacity} tickets`, `，共 ${built.p.capacity} 张`)}
-              </p>
             </div>
+            <dl className="kv kv--stack">
+              <dt>{t('Starts', '开始')}</dt>
+              <dd>{fmtDateTime(built.p.start, lang)}</dd>
+              <dt>{t('Ends', '结束')}</dt>
+              <dd>{fmtDateTime(built.p.end, lang)}</dd>
+              <dt>{d.online ? t('Check-in opens', '签到开放') : t('Doors open', '开门')}</dt>
+              <dd>{fmtDateTime(built.p.doorsOpen, lang)}</dd>
+              <dt>{t('On sale', '售票时间')}</dt>
+              <dd>
+                {fmtDateTime(built.p.saleStart, lang)} – {fmtDateTime(built.p.saleEnd, lang)}
+              </dd>
+              <dt>{t('Tickets', '门票')}</dt>
+              <dd>
+                {d.free ? t(`${built.p.capacity} free tickets`, `${built.p.capacity} 张免费票`) : t(`${built.p.capacity} × ${formatAmount(built.p.price)} ${symbol}`, `${built.p.capacity} 张 × ${formatAmount(built.p.price)} ${symbol}`)}
+              </dd>
+            </dl>
+            {!d.free && (
+              <div className="receipt" aria-label={t('Your payout if every ticket sells', '全部售出时的结算')}>
+                <div>
+                  <span>{t(`If all ${built.p.capacity} tickets sell`, `如果 ${built.p.capacity} 张全部售出`)}</span>
+                  <span>
+                    {formatAmount(built.p.price * BigInt(built.p.capacity))} {symbol}
+                  </span>
+                </div>
+                <div className="muted">
+                  <span>{t('FairPass fee (1% of your payout)', 'FairPass 手续费（结算款的 1%）')}</span>
+                  <span>
+                    −{formatAmount((built.p.price * BigInt(built.p.capacity) * 100n) / 10_000n)} {symbol}
+                  </span>
+                </div>
+                <div className="total">
+                  <span>{t('You receive', '你将收到')}</span>
+                  <span>
+                    {formatAmount(built.p.price * BigInt(built.p.capacity) - (built.p.price * BigInt(built.p.capacity) * 100n) / 10_000n)} {symbol}
+                  </span>
+                </div>
+                <p className="xs muted">
+                  {t(
+                    `Paid ${fmtDuration(built.p.holdSecs, 'en')} after the event ends, for tickets that were not refunded. Buyers pay no fees.`,
+                    `活动结束 ${fmtDuration(built.p.holdSecs, 'zh')}后结算，不含已退款的票。买家不付任何手续费。`,
+                  )}
+                </p>
+              </div>
+            )}
+            <EnforcedBy />
             <RuleGroups lines={describeRules(rulesLike, symbol, lang)} />
             <div className="lockbox">
               <h3 className="row">
@@ -574,6 +703,13 @@ export default function Create() {
           </>
         )}
 
+        {showErrors && errorKeys.length > 0 && (
+          <p className="note note--stop" role="alert">
+            {errorKeys.length === 1
+              ? t('One thing needs fixing before the next step. It is marked above.', '进入下一步前有 1 处需要修改，已在上方标出。')
+              : t(`${errorKeys.length} things need fixing before the next step. They are marked above.`, `进入下一步前有 ${errorKeys.length} 处需要修改，已在上方标出。`)}
+          </p>
+        )}
         <div className="wizard__foot">
           {step > 0 ? (
             <button type="button" className="btn" onClick={() => setStep((s) => s - 1)}>
@@ -607,18 +743,50 @@ export default function Create() {
   );
 }
 
-function Field({ id, label, hint, error, children }: { id: string; label: string; hint?: string; error?: string; children: ReactNode }) {
-  return (
-    <div className="field">
-      <label htmlFor={id}>{label}</label>
-      {children}
-      {error ? (
-        <span className="err" role="alert">
+/** Puts aria-describedby / aria-invalid on the control whose id matches, wherever it is nested. */
+function withAria(node: ReactNode, id: string, describedBy: string | undefined, invalid: boolean): ReactNode {
+  return Children.map(node, (c) => {
+    if (!isValidElement(c)) return c;
+    const props = c.props as { id?: string; children?: ReactNode };
+    if (props.id === id) return cloneElement(c, { 'aria-describedby': describedBy, 'aria-invalid': invalid || undefined } as Record<string, unknown>);
+    if (props.children !== undefined) return cloneElement(c, undefined, withAria(props.children, id, describedBy, invalid));
+    return c;
+  });
+}
+
+/**
+ * A labelled form field. `group` renders a fieldset + legend, for segmented buttons. The hint and
+ * the error are tied to the control with aria-describedby; errors are announced once, by the
+ * summary under the form, not per field.
+ */
+function Field({ id, label, hint, error, group, children }: { id: string; label: string; hint?: ReactNode; error?: string; group?: boolean; children: ReactNode }) {
+  const hintId = hint ? `${id}-hint` : undefined;
+  const errId = error ? `${id}-err` : undefined;
+  const describedBy = [errId, hintId].filter(Boolean).join(' ') || undefined;
+  const body = (
+    <>
+      {group ? children : withAria(children, id, describedBy, !!error)}
+      {error && (
+        <span className="err" id={errId}>
           {error}
         </span>
-      ) : hint ? (
-        <span className="hint">{hint}</span>
-      ) : null}
+      )}
+      {hint && (
+        <span className="hint" id={hintId}>
+          {hint}
+        </span>
+      )}
+    </>
+  );
+  return group ? (
+    <fieldset className="field" aria-describedby={describedBy}>
+      <legend>{label}</legend>
+      {body}
+    </fieldset>
+  ) : (
+    <div className="field">
+      <label htmlFor={id}>{label}</label>
+      {body}
     </div>
   );
 }

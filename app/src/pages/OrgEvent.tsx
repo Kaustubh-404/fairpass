@@ -1,16 +1,19 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { formatAmount, postponeEffect, requiredCheckIns } from '@fairpass/shared';
+import { ATTEND_OPTIONS, formatAmount, postponeEffect, requiredCheckIns } from '@fairpass/shared';
 import { parseAbiItem, type Address } from 'viem';
 import { deployment } from '../env';
 import { useLang, useT } from '../i18n';
 import { cancelEvent, postpone, previewPayout, releasePayout, setStaff, updateMetadata } from '../lib/actions';
 import { fp, publicClient } from '../lib/client';
 import { useEvent, useNow, type EventData } from '../lib/data';
-import { fmtDateTime, fromLocalInput, isAddress40, sameAddr, short, toLocalInput } from '../lib/format';
+import { fmtDateTime, fromLocalInput, isAddress40, relTime, sameAddr, short, toLocalInput } from '../lib/format';
 import { href, idParam } from '../lib/router';
 import { useWallet } from '../lib/wallet';
 import { ErrorNote, ModeNote, TxLink, useMode, useRun, Working } from '../components/Flow';
+import { CopyButton } from '../components/Copy';
+import { IBack, IQr } from '../components/Icons';
+import { QR } from '../components/QR';
 import { Scanner } from '../components/Scanner';
 import { Stamp } from '../components/Stamp';
 
@@ -19,6 +22,7 @@ export default function OrgEvent({ id }: { id?: string }) {
   const eventId = idParam(id);
   const q = useEvent(eventId);
   const { address } = useWallet();
+  const now = useNow();
   if (!eventId || q.isError)
     return (
       <div className="wrap page-head">
@@ -33,13 +37,23 @@ export default function OrgEvent({ id }: { id?: string }) {
     );
   const ev = q.data;
   const mine = sameAddr(address, ev.rules.organizer);
+  // Before the event is over, door devices matter more than a payout that cannot happen yet.
+  const beforeEnd = !ev.status.cancelled && now <= ev.schedule.end;
   return (
     <div className="wrap" style={{ maxWidth: 860 }}>
       <div className="page-head">
-        <a className="small" href={href('/org')}>
-          {t('Your events', '你的活动')}
-        </a>
-        <h1 style={{ marginTop: '0.4rem' }}>{ev.title}</h1>
+        {mine ? (
+          <a className="backlink" href={href('/org')}>
+            <IBack />
+            <span>{t('Your events', '你的活动')}</span>
+          </a>
+        ) : (
+          <a className="backlink" href={href(`/e/${ev.id}`)}>
+            <IBack />
+            <span>{t('Event page', '活动页面')}</span>
+          </a>
+        )}
+        <h1 style={{ marginTop: '0.25rem' }}>{ev.title}</h1>
         <div className="row" style={{ marginTop: '0.75rem' }}>
           <a className="btn btn--sm" href={href(`/e/${ev.id}`)}>
             {t('Event page', '活动页面')}
@@ -52,8 +66,9 @@ export default function OrgEvent({ id }: { id?: string }) {
       {!mine && <p className="note">{t('Only the organizer’s wallet can manage this event. You can still trigger the payout below; it always goes to the organizer.', '只有主办方钱包可以管理此活动。你仍可在下方触发结算，钱永远只会付给主办方。')}</p>}
       <div className="stack" style={{ ['--gap' as string]: '1.25rem', marginTop: '1rem' }}>
         <Numbers ev={ev} />
+        {mine && beforeEnd && <Staff ev={ev} />}
         {!ev.free && <Payout ev={ev} />}
-        {mine && <Staff ev={ev} />}
+        {mine && !beforeEnd && <Staff ev={ev} />}
         {mine && !ev.status.cancelled && <Postpone ev={ev} />}
         {mine && <EditDetails ev={ev} />}
         {mine && !ev.status.cancelled && !ev.status.paidOut && !ev.status.partialPaid && <Cancel ev={ev} />}
@@ -66,6 +81,7 @@ function Numbers({ ev }: { ev: EventData }) {
   const t = useT();
   const s = ev.status;
   const need = requiredCheckIns(s.sold, ev.rules.attendCode);
+  const att = ATTEND_OPTIONS.find((o) => o.code === ev.rules.attendCode);
   return (
     <section aria-label={t('Numbers', '数据')}>
       <div className="statrow">
@@ -77,7 +93,11 @@ function Numbers({ ev }: { ev: EventData }) {
         </div>
         <div>
           <b>{s.checkedIn}</b>
-          <span>{ev.rules.attendCode ? t(`checked in (need ${need} for full payout)`, `已入场（全额结算需 ${need}）`) : t('checked in', '已入场')}</span>
+          <span>
+            {ev.rules.attendCode && need > 0 && att
+              ? t(`checked in · full payout needs ${need} (${att.shareBps / 100}% of tickets out)`, `已入场 · 全额结算需 ${need} 人（已发出票的 ${att.shareBps / 100}%）`)
+              : t('checked in', '已入场')}
+          </span>
         </div>
         <div>
           <b>{ev.free ? '–' : formatAmount(s.escrow)}</b>
@@ -99,6 +119,7 @@ function Payout({ ev }: { ev: EventData }) {
   const [mode, setMode, ok] = useMode();
   const run = useRun();
   const isOrganizer = sameAddr(address, ev.rules.organizer);
+  const now = useNow();
   const [elsewhere, setElsewhere] = useState(false);
   const [to, setTo] = useState('');
   const toValid = isAddress40(to) && !sameAddr(to, ev.rules.organizer);
@@ -119,17 +140,29 @@ function Payout({ ev }: { ev: EventData }) {
         <>
           <Stamp
             state={q.data === undefined ? 'checking' : release || partial ? 'allowed' : 'blocked'}
-            allowed={release ? t('Escrow chip: full payout', '托管芯片：全额结算') : t('Escrow chip: partial payout', '托管芯片：部分结算')}
-            blocked={t('Escrow chip: still locked', '托管芯片：仍在锁定')}
-            checking={t('Asking the Escrow chip…', '正在询问托管芯片…')}
+            allowed={release ? t('Payout ready · in full', '可以结算 · 全额') : t('Payout ready · used tickets only', '可以结算 · 仅已入场的票')}
+            blocked={now < releaseAt ? t(`Pays out ${relTime(releaseAt, now, lang)}`, `${relTime(releaseAt, now, lang)}结算`) : t('Not payable', '不可结算')}
+            blockedTone="calm"
+            checking={t('Checking…', '正在检查…')}
+            seal="escrow"
             note={
               !release && !partial
-                ? t(`Unlocks ${fmtDateTime(releaseAt, lang)}.`, `${fmtDateTime(releaseAt, lang)} 解锁。`)
+                ? now < releaseAt
+                  ? fmtDateTime(releaseAt, lang)
+                  : undefined
                 : partial
                   ? t('Too few tickets were used, so only used tickets are paid. Everyone else can refund.', '入场人数不足，只结算已入场的票，其余持票人可退款。')
                   : undefined
             }
           />
+          {q.data !== undefined && !release && !partial && now < releaseAt && (
+            <p className="small muted">
+              {t(
+                'Ticket money waits in escrow until the show is over and the hold period has passed. Then anyone can release it, and it always goes to the organizer.',
+                '票款一直托管到演出结束并过了托管期。之后任何人都可以触发结算，钱永远只付给主办方。',
+              )}
+            </p>
+          )}
           {(release || partial) && (
             <>
               <div className="receipt">
@@ -161,7 +194,7 @@ function Payout({ ev }: { ev: EventData }) {
                   {elsewhere && (
                     <div className="field">
                       <label htmlFor="payout-to">{t('Recipient address', '收款地址')}</label>
-                      <input id="payout-to" className="input num" placeholder="0x…" spellCheck={false} autoComplete="off" value={to} onChange={(e) => setTo(e.target.value.trim())} aria-invalid={to.length > 0 && !toValid} />
+                      <input id="payout-to" className="input num" placeholder="0x…" spellCheck={false} autoComplete="off" autoCapitalize="none" autoCorrect="off" value={to} onChange={(e) => setTo(e.target.value.trim())} aria-invalid={to.length > 0 && !toValid} />
                       <span className="hint">
                         {t('Only you, the organizer, can redirect it, and it needs your own wallet (a tiny bit of OKB gas).', '只有你（主办方）可以更改收款地址，且需用你自己的钱包发送（极少量 OKB gas）。')}
                       </span>
@@ -176,7 +209,7 @@ function Payout({ ev }: { ev: EventData }) {
                   run.run(
                     async () => {
                       const [r, p] = await previewPayout(ev.id);
-                      if (!r && !p) throw new Error(t('The Escrow chip said no.', '托管芯片拒绝了。'));
+                      if (!r && !p) throw new Error(t('The payout is not ready yet.', '还不能结算。'));
                       if (custom) return releasePayout(await ctx(), ev.id, 'direct', to as Address);
                       return releasePayout(mode === 'direct' ? await ctx() : null, ev.id, mode);
                     },
@@ -226,6 +259,8 @@ function Staff({ ev }: { ev: EventData }) {
   const run = useRun();
   const [addr, setAddr] = useState('');
   const [scan, setScan] = useState(false);
+  const [showQr, setShowQr] = useState(false);
+  const scannerUrl = `${location.origin}${location.pathname}${href(`/scan/${ev.id}`)}`;
   const devices = useQuery({
     queryKey: ['staff', ev.id.toString()],
     queryFn: async () => {
@@ -263,10 +298,33 @@ function Staff({ ev }: { ev: EventData }) {
         <h2 id="staff">{t('Door devices', '检票设备')}</h2>
         <p className="small muted">
           {t(
-            'Each staff phone opens the door scanner and shows its own device code. Add it here once (a tiny bit of OKB gas). Your own wallet can always scan.',
-            '每台检票手机打开检票页面后会显示自己的设备码。在这里添加一次即可（极少量 OKB gas）。你自己的钱包始终可以检票。',
+            'Send the scanner link to each staff phone. Opened there, it shows that phone’s device code: add it here once (a tiny bit of OKB gas). On your own phone, open the scanner with this wallet connected and tap Authorize this phone.',
+            '把检票链接发到每台检票手机上。打开后会显示这台手机的设备码：在这里添加一次即可（极少量 OKB gas）。在你自己的手机上，连接这个钱包打开检票页面，点“授权这台手机”。',
           )}
         </p>
+      </div>
+      <div className="stack" style={{ ['--gap' as string]: '0.5rem' }}>
+        <p className="small">
+          <b>{t('Scanner link', '检票链接')}</b>
+          <br />
+          <span className="mono-addr">{scannerUrl}</span>
+        </p>
+        <div className="row">
+          <CopyButton text={scannerUrl} label={t('Copy scanner link', '复制检票链接')} className="btn btn--sm">
+            {t('Copy scanner link', '复制检票链接')}
+          </CopyButton>
+          <button className="btn btn--sm" type="button" aria-expanded={showQr} onClick={() => setShowQr((v) => !v)}>
+            <IQr width={18} height={18} /> {showQr ? t('Hide QR code', '隐藏二维码') : t('Show as QR code', '显示二维码')}
+          </button>
+        </div>
+        {showQr && (
+          <div style={{ maxWidth: 240 }}>
+            <QR value={scannerUrl} label={t('QR code of the door scanner link', '检票链接二维码')} />
+            <p className="xs muted" style={{ marginTop: '0.4rem' }}>
+              {t('Scan it with the staff phone’s camera.', '用检票手机的相机扫描。')}
+            </p>
+          </div>
+        )}
       </div>
       {devices.data?.length ? (
         <ul className="stack" style={{ listStyle: 'none', padding: 0, margin: 0, ['--gap' as string]: '0.5rem' }}>
@@ -285,7 +343,7 @@ function Staff({ ev }: { ev: EventData }) {
       <div className="field">
         <label htmlFor="staff-addr">{t('Device code (address)', '设备码（地址）')}</label>
         <div className="row" style={{ flexWrap: 'nowrap' }}>
-          <input id="staff-addr" className="input num" placeholder="0x…" spellCheck={false} autoComplete="off" value={addr} onChange={(e) => setAddr(e.target.value.trim())} />
+          <input id="staff-addr" className="input num" placeholder="0x…" spellCheck={false} autoComplete="off" autoCapitalize="none" autoCorrect="off" value={addr} onChange={(e) => setAddr(e.target.value.trim())} />
           <button className="btn" type="button" onClick={() => setScan((s) => !s)} aria-pressed={scan}>
             {scan ? t('Stop', '停止') : t('Scan', '扫码')}
           </button>

@@ -27,6 +27,11 @@ export function fmtDay(ts: number, lang: Lang) {
   return new Intl.DateTimeFormat(loc(lang), { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(ts * 1000));
 }
 
+/** "23 Dec" / "12月23日". */
+export function fmtDayMonth(ts: number, lang: Lang) {
+  return new Intl.DateTimeFormat(loc(lang), { day: 'numeric', month: 'short' }).format(new Date(ts * 1000));
+}
+
 /** Pieces for the poster/stub date block. */
 export function dateParts(ts: number, lang: Lang) {
   const d = new Date(ts * 1000);

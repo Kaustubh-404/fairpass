@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useT } from '../i18n';
+import { Spinner } from './Spinner';
 
 /** Camera QR scanner. `qr-scanner` (and its worker) is loaded only when this mounts. */
 export function Scanner({ onResult, paused = false, label }: { onResult: (text: string) => void; paused?: boolean; label: string }) {
@@ -51,12 +52,12 @@ export function Scanner({ onResult, paused = false, label }: { onResult: (text: 
       <video ref={video} muted playsInline />
       <div className="scanner__frame" />
       {!ready && !error && (
-        <div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', color: '#fff' }}>
-          <span className="spinner" />
+        <div className="scanner__over">
+          <Spinner />
         </div>
       )}
       {error && (
-        <div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', color: '#fff', padding: '1.5rem', textAlign: 'center' }}>
+        <div className="scanner__over">
           <p>{error}</p>
         </div>
       )}

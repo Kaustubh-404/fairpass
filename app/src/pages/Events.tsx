@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useT } from '../i18n';
-import { CATEGORIES, useEvents, useNow, type Category } from '../lib/data';
-import { href } from '../lib/router';
+import { CATEGORIES, isTestEvent, useEvents, useNow, type Category } from '../lib/data';
+import { href, useRoute } from '../lib/router';
 import { EventTicket } from '../components/EventTicket';
 
 export function Events() {
@@ -19,7 +19,10 @@ export function Events() {
     other: t('Other', '其他'),
   };
   const needle = q.trim().toLowerCase();
+  // Rehearsal ("[test] …") events stay off the public list; #/events?test=1 shows them too.
+  const withTests = useRoute().query.get('test') === '1';
   const list = (events.data ?? [])
+    .filter((e) => withTests || !isTestEvent(e))
     .filter((e) => (when === 'upcoming' ? e.schedule.end >= now : e.schedule.end < now))
     .filter((e) => cat === 'all' || (e.meta.category ?? 'other') === cat)
     .filter((e) => !needle || [e.title, e.meta.venue, e.meta.city, e.meta.description].join(' ').toLowerCase().includes(needle))
@@ -32,30 +35,18 @@ export function Events() {
         <p>{t('Every ticket here follows rules locked on X Layer: capped resale, real refunds.', '这里的每张票都遵守锁定在 X Layer 上的规则：转售有上限，退款有保障。')}</p>
       </div>
       <div className="stack" style={{ ['--gap' as string]: '0.75rem', marginBottom: '1.5rem' }}>
-        <div className="field">
-          <label htmlFor="q" className="sr-only">
-            {t('Search events', '搜索活动')}
-          </label>
+        <div className="search">
+          <label htmlFor="q">{t('Search', '搜索')}</label>
           <input
             id="q"
             className="input"
             type="search"
-            placeholder={t('Search by name, venue or city', '按名称、场地或城市搜索')}
+            placeholder={t('Name, venue or city', '名称、场地或城市')}
             value={q}
             onChange={(e) => setQ(e.target.value)}
           />
         </div>
-        <div className="spread">
-          <div className="seg" role="group" aria-label={t('Category', '类别')}>
-            <button aria-pressed={cat === 'all'} onClick={() => setCat('all')}>
-              {t('All', '全部')}
-            </button>
-            {CATEGORIES.map((c) => (
-              <button key={c} aria-pressed={cat === c} onClick={() => setCat(c)}>
-                {catLabel[c]}
-              </button>
-            ))}
-          </div>
+        <div className="filters">
           <div className="seg" role="group" aria-label={t('When', '时间')}>
             <button aria-pressed={when === 'upcoming'} onClick={() => setWhen('upcoming')}>
               {t('Upcoming', '即将开始')}
@@ -64,6 +55,17 @@ export function Events() {
               {t('Past', '已结束')}
             </button>
           </div>
+          <label htmlFor="cat" className="sr-only">
+            {t('Kind of event', '活动类型')}
+          </label>
+          <select id="cat" className="select" value={cat} onChange={(e) => setCat(e.target.value as Category | 'all')}>
+            <option value="all">{t('All kinds', '所有类型')}</option>
+            {CATEGORIES.map((c) => (
+              <option key={c} value={c}>
+                {catLabel[c]}
+              </option>
+            ))}
+          </select>
         </div>
       </div>
       {events.isLoading ? (

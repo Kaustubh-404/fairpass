@@ -16,6 +16,7 @@ const OrgEvent = lazy(() => import('./pages/OrgEvent'));
 const Scan = lazy(() => import('./pages/Scan'));
 const Verify = lazy(() => import('./pages/Verify'));
 const Stats = lazy(() => import('./pages/Stats'));
+const Help = lazy(() => import('./pages/Help'));
 
 export function App() {
   const route = useRoute();
@@ -23,8 +24,15 @@ export function App() {
   const [a, b] = route.parts;
 
   const first = useRef(true);
+  // A new page: back to the top, and focus moves to it for keyboard and screen-reader users (not on
+  // first load). Only the route drives this; switching language must not move focus.
   useEffect(() => {
     window.scrollTo(0, 0);
+    if (first.current) first.current = false;
+    else document.getElementById('main')?.focus({ preventScroll: true });
+  }, [route.path]);
+
+  useEffect(() => {
     const titles: Record<string, [string, string]> = {
       events: ['Events', '活动'],
       me: ['My tickets', '我的票'],
@@ -34,12 +42,10 @@ export function App() {
       scan: ['Door scanner', '检票'],
       verify: ['Verify the chips', '验证芯片'],
       stats: ['Public numbers', '公开数据'],
+      help: ['How FairPass works', 'FairPass 怎么用'],
     };
     const tt = a ? titles[a] : undefined;
     if (a !== 'e') document.title = tt ? `${t(tt[0], tt[1])} · FairPass` : t('FairPass: tickets with locked rules', 'FairPass：规则锁定的门票');
-    // Move focus to the new page for keyboard and screen-reader users (not on first load).
-    if (first.current) first.current = false;
-    else document.getElementById('main')?.focus({ preventScroll: true });
   }, [route.path, a, t]);
 
   if (deploymentError) {
@@ -67,6 +73,7 @@ export function App() {
   else if (a === 'scan') page = <Scan id={b} />;
   else if (a === 'verify') page = <Verify />;
   else if (a === 'stats') page = <Stats />;
+  else if (a === 'help') page = <Help />;
   else page = <NotFound />;
 
   return (

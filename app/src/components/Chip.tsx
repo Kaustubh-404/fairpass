@@ -1,4 +1,3 @@
-import { explorerAddress } from '@fairpass/shared';
 import { deployment } from '../env';
 import { useT } from '../i18n';
 
@@ -29,20 +28,7 @@ export function ChipGlyph({ className }: { className?: string }) {
         </g>
       ))}
       <rect x="2.5" y="4" width="25" height="12" rx="2" fill="currentColor" />
-      <circle cx="6.5" cy="8" r="1.4" fill="var(--card, #fff)" />
+      <circle cx="6.5" cy="8" r="1.4" style={{ fill: 'var(--card)' }} />
     </svg>
-  );
-}
-
-/** "chip #13 on X Layer", linking to the processor on the explorer. */
-export function ChipLink({ kind, label }: { kind: ChipKind; label?: string }) {
-  const t = useT();
-  return (
-    <a className="chip" href={explorerAddress(deployment.processor)} target="_blank" rel="noreferrer noopener">
-      <ChipGlyph />
-      <span>
-        {label ?? t('chip', '芯片')} #{chipId(kind)} {t('on X Layer', '· X Layer')}
-      </span>
-    </a>
   );
 }

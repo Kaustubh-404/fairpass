@@ -12,7 +12,7 @@ export function Poster({ ev }: { ev: EventData }) {
   const cat = ev.meta.category ?? 'other';
   const showImg = ev.meta.image && !failed;
   return (
-    <div className={`poster cat-${cat}`}>
+    <div className={`poster cat-${cat}${showImg ? '' : ' poster--art'}`}>
       {showImg ? (
         <img src={ev.meta.image} alt="" referrerPolicy="no-referrer" loading="lazy" onError={() => setFailed(true)} />
       ) : (

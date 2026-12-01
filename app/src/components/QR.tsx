@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Spinner } from './Spinner';
 
 /** QR code as crisp SVG. The encoder is loaded on demand (kept out of the main bundle). */
 export function QR({ value, label }: { value: string; label: string }) {
@@ -20,12 +21,12 @@ export function QR({ value, label }: { value: string; label: string }) {
     <div className="qr" role="img" aria-label={label}>
       {path ? (
         <svg viewBox={`0 0 ${path.n} ${path.n}`} shapeRendering="crispEdges">
-          <rect width={path.n} height={path.n} fill="#fff" />
-          <path d={path.d} fill="#0b1026" />
+          <rect className="qr__bg" width={path.n} height={path.n} />
+          <path className="qr__fg" d={path.d} />
         </svg>
       ) : (
         <div style={{ aspectRatio: '1', display: 'grid', placeItems: 'center' }}>
-          <span className="spinner" />
+          <Spinner />
         </div>
       )}
     </div>

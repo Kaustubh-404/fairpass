@@ -1,21 +1,23 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ATTEND_OPTIONS, describeRules, explorerAddress, formatAmount, maxResaleCents, parseAmount, type RuleLine } from '@fairpass/shared';
+import { ATTEND_OPTIONS, describeRules, explorerAddress, fmtDuration, formatAmount, maxResaleCents, parseAmount, type RuleLine } from '@fairpass/shared';
 import { zeroAddress } from 'viem';
 import { IS_LOCAL } from '../env';
 import { useLang, useT } from '../i18n';
 import { buyTickets, previewResalePrice, previewSale, type TxResult } from '../lib/actions';
 import { fp, publicClient } from '../lib/client';
 import { saleState, useCreatedAt, useEvent, useNow, useTokenBalance, type EventData } from '../lib/data';
+import { postponeRefundsOpen } from '../lib/status';
 import { fmtDateTime, fmtDay, fmtTime, sameAddr, short } from '../lib/format';
 import { href, idParam } from '../lib/router';
 import { useWallet } from '../lib/wallet';
-import { ChipLink, useChipName, type ChipKind } from '../components/Chip';
-import { ErrorNote, ModeNote, TxLink, useMode, useRun, Working } from '../components/Flow';
+import { ChipGlyph, type ChipKind } from '../components/Chip';
+import { CopyButton } from '../components/Copy';
+import { ErrorNote, ModeNote, Presign, TxLink, useMode, useRun, Working } from '../components/Flow';
 import { ICal, ICheck, IGlobe, IInfo, ILock, IPin, IUser, IX } from '../components/Icons';
 import { Poster } from '../components/Poster';
 import { Stamp, verdictOf } from '../components/Stamp';
-import { useConnectSheet } from '../components/Wallet';
+import { FirstTime, useConnectSheet } from '../components/Wallet';
 import { FaucetButton } from '../components/Faucet';
 
 export function EventPage({ id }: { id?: string }) {
@@ -55,7 +57,46 @@ function EventView({ ev }: { ev: EventData }) {
   const s = ev.schedule;
   const left = Math.max(0, ev.rules.capacity - ev.status.sold);
   const st = saleState(ev, now);
-  const refundsOpen = ev.status.delayDays > 0 && ev.status.delayDays >= ev.rules.thresholdDays && now <= ev.status.refundWindowEnd;
+  const refundsOpen = postponeRefundsOpen(ev, now);
+  // Phones: whenever the buy panel's main button is out of sight (under the tab bar, or scrolled
+  // past), a slim pay bar above the tab bar brings it back.
+  const sideRef = useRef<HTMLElement>(null);
+  const [ctaInView, setCtaInView] = useState(true);
+  useEffect(() => {
+    let raf = 0;
+    const check = () => {
+      raf = 0;
+      const cta = sideRef.current?.querySelector('[data-buy-cta]');
+      if (!cta) return setCtaInView(true);
+      const r = cta.getBoundingClientRect();
+      const floor = document.querySelector('.tabbar')?.getBoundingClientRect().top ?? window.innerHeight;
+      const ceiling = document.querySelector('.header')?.getBoundingClientRect().bottom ?? 0;
+      setCtaInView(r.top < floor - 8 && r.bottom > ceiling);
+    };
+    const schedule = () => {
+      if (!raf) raf = requestAnimationFrame(check);
+    };
+    check();
+    window.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', schedule);
+    const timer = setInterval(schedule, 1000);
+    return () => {
+      window.removeEventListener('scroll', schedule);
+      window.removeEventListener('resize', schedule);
+      clearInterval(timer);
+      if (raf) cancelAnimationFrame(raf);
+    };
+  }, []);
+  const goToBuy = () => {
+    const el = sideRef.current;
+    if (!el) return;
+    const cta = el.querySelector<HTMLButtonElement>('[data-buy-cta]');
+    (cta ?? el).scrollIntoView({ block: 'center' });
+    // Focus the pay button when it can be pressed, else the panel heading, so the move is announced.
+    const target = cta && !cta.disabled ? cta : el.querySelector<HTMLElement>('h2');
+    if (target && target.tagName === 'H2') target.tabIndex = -1;
+    target?.focus({ preventScroll: true });
+  };
 
   return (
     <div className="wrap">
@@ -101,18 +142,18 @@ function EventView({ ev }: { ev: EventData }) {
             </div>
             <div>
               <IUser />
-              <span>
-                {t('Organizer', '主办方')}{' '}
-                <a href={explorerAddress(ev.rules.organizer)} target="_blank" rel="noreferrer noopener" className="num">
-                  {short(ev.rules.organizer)}
-                </a>
+              <span className="copyline">
+                <span>
+                  <span className="muted">{t('Organizer', '主办方')}</span> {ev.meta.organizer && <b>{ev.meta.organizer} </b>}
+                  <a href={explorerAddress(ev.rules.organizer)} target="_blank" rel="noreferrer noopener" className={ev.meta.organizer ? 'num small muted' : 'num'}>
+                    {short(ev.rules.organizer)}
+                  </a>
+                </span>
+                <CopyButton text={ev.rules.organizer} label={t('Copy the organizer’s address', '复制主办方地址')} />
                 {isOrganizer && (
-                  <>
-                    {' '}
-                    <a className="pill pill--pink" href={href(`/org/${ev.id}`)}>
-                      {t('Manage your event', '管理你的活动')}
-                    </a>
-                  </>
+                  <a className="pill pill--pink" href={href(`/org/${ev.id}`)}>
+                    {t('Manage your event', '管理你的活动')}
+                  </a>
                 )}
               </span>
             </div>
@@ -129,7 +170,10 @@ function EventView({ ev }: { ev: EventData }) {
       </section>
 
       <div className="evgrid">
-        <div className="stack" style={{ ['--gap' as string]: '1.25rem' }}>
+        <aside className="evgrid__side" ref={sideRef} aria-label={ev.free ? t('Get a ticket', '领票') : t('Buy tickets', '购票')}>
+          <BuyPanel ev={ev} st={st} />
+        </aside>
+        <div className="evgrid__main stack" style={{ ['--gap' as string]: '1.25rem' }}>
           {ev.meta.description && (
             <section className="panel" aria-labelledby="about">
               <h2 id="about">{t('About', '简介')}</h2>
@@ -139,10 +183,18 @@ function EventView({ ev }: { ev: EventData }) {
           <RulesCard ev={ev} />
           <TestRules ev={ev} />
         </div>
-        <aside className="evgrid__side">
-          <BuyPanel ev={ev} st={st} />
-        </aside>
       </div>
+      {st === 'open' && !ctaInView && (
+        <div className="buybar">
+          <span className="buybar__price num">
+            {ev.free ? t('Free', '免费') : `${formatAmount(ev.price)} ${ev.symbol}`}
+            <small>{t(`${left} left`, `剩 ${left} 张`)}</small>
+          </span>
+          <button className="btn btn--primary" onClick={goToBuy}>
+            {ev.free ? t('Get a ticket', '领票') : t('Get tickets', '购票')}
+          </button>
+        </div>
+      )}
     </div>
   );
 }
@@ -171,26 +223,31 @@ function SaleWindowPill({ ev, now }: { ev: EventData; now: number }) {
 
 const ORDER: ChipKind[] = ['sale', 'resale', 'escrow', 'door'];
 
+/** The rules in plain words, in the order you meet them: buying, reselling, refunds, the door. */
 export function RuleGroups({ lines }: { lines: RuleLine[] }) {
-  const chipName = useChipName();
+  const ordered = ORDER.flatMap((k) => lines.filter((l) => l.chip === k));
   return (
-    <div className="rules">
-      {ORDER.filter((k) => lines.some((l) => l.chip === k)).map((k) => (
-        <div className="rules__chip" key={k}>
-          <ChipLink kind={k} label={chipName(k)} />
-          <ul>
-            {lines
-              .filter((l) => l.chip === k)
-              .map((l) => (
-                <li key={l.title}>
-                  <b>{l.title}</b>
-                  <span>{l.detail}</span>
-                </li>
-              ))}
-          </ul>
-        </div>
+    <ul className="rules">
+      {ordered.map((l) => (
+        <li key={l.title}>
+          <b>{l.title}</b>
+          <span>{l.detail}</span>
+        </li>
       ))}
-    </div>
+    </ul>
+  );
+}
+
+/** One line of proof instead of a chip label over every rule. */
+export function EnforcedBy() {
+  const t = useT();
+  return (
+    <p className="rules__by">
+      <ChipGlyph />
+      <span>{t('Enforced by 4 public rule chips', '由 4 个公开的规则芯片执行')}</span>
+      <span aria-hidden="true">·</span>
+      <a href={href('/verify')}>{t('Verify', '验证')}</a>
+    </p>
   );
 }
 
@@ -202,9 +259,7 @@ function RulesCard({ ev }: { ev: EventData }) {
   return (
     <section className="panel" aria-labelledby="rules">
       <h2 id="rules">{t('The rules', '规则')}</h2>
-      <p className="small muted">
-        {t('Each rule is enforced by a public logic chip. Tap a chip to see it on X Layer.', '每条规则都由公开的逻辑芯片执行。点击芯片可在 X Layer 上查看。')}
-      </p>
+      <EnforcedBy />
       <RuleGroups lines={lines} />
       <div className="lockline">
         <ILock />
@@ -240,14 +295,15 @@ function TestRules({ ev }: { ev: EventData }) {
   });
   const deadline = ev.schedule.start - ev.rules.resaleCutoff;
   const att = ATTEND_OPTIONS.find((o) => o.code === ev.rules.attendCode);
-  const hold = ev.rules.holdSecs % 86400 === 0 ? t(`${ev.rules.holdSecs / 86400} days`, `${ev.rules.holdSecs / 86400} 天`) : t(`${Math.round(ev.rules.holdSecs / 3600)} hours`, `${Math.round(ev.rules.holdSecs / 3600)} 小时`);
+  const hold = fmtDuration(ev.rules.holdSecs, lang);
+  const max = maxCents === null ? null : BigInt(maxCents) * 10_000n;
 
   return (
     <section className="panel stack" aria-labelledby="test">
       <div>
         <h2 id="test">{t('Test the rules', '测试规则')}</h2>
         <p className="small muted">
-          {t('Ask the Resale chip on X Layer whether a resale price would be accepted right now. It is a free read.', '直接询问 X Layer 上的转售芯片：这个转售价格现在能否通过。这是免费读取。')}
+          {t('Try a resale price and see whether it would be accepted right now. The answer comes live from the Resale chip, for free.', '试一个转售价格，看看现在能否通过。答案实时来自转售芯片，免费查询。')}
         </p>
       </div>
       <div className="field">
@@ -269,10 +325,17 @@ function TestRules({ ev }: { ev: EventData }) {
       </div>
       <Stamp
         state={price === null ? 'idle' : verdictOf(verdict)}
-        allowed={t('Allowed', '允许')}
-        blocked={t('Blocked by the Resale chip', '被转售芯片拦下')}
-        checking={t('Asking the chip…', '正在询问芯片…')}
+        allowed={max !== null ? t(`Allowed · within the ${formatAmount(max)} cap`, `允许 · 在 ${formatAmount(max)} 上限内`) : t('Allowed', '允许')}
+        blocked={
+          max !== null && price !== null && price > max
+            ? t(`Too high · max ${formatAmount(max)}`, `太高 · 最高 ${formatAmount(max)}`)
+            : ev.free || max === null
+              ? t('No resale for this event', '本活动不能转售')
+              : t('Resale is closed now', '现在不能转售')
+        }
+        checking={t('Checking…', '正在检查…')}
         idle={t('Enter a price like 25.50', '输入价格，例如 25.50')}
+        seal="resale"
       />
 
       {!ev.free && (
@@ -336,7 +399,8 @@ function BuyPanel({ ev, st }: { ev: EventData; st: ReturnType<typeof saleState> 
     queryFn: () => publicClient.readContract({ ...fp(), functionName: 'boughtBy', args: [ev.id, address!] }),
   });
   const left = Math.max(0, ev.rules.capacity - ev.status.sold);
-  const walletLeft = ev.rules.walletLimit ? Math.max(0, ev.rules.walletLimit - Number(bought.data ?? 0)) : 20;
+  const boughtN = Number(bought.data ?? 0);
+  const walletLeft = ev.rules.walletLimit ? Math.max(0, ev.rules.walletLimit - boughtN) : 20;
   const maxQty = Math.max(1, Math.min(20, left, walletLeft));
   const verdict = useQuery({
     queryKey: ['previewSale', ev.id.toString(), qty, address ?? 'anon'],
@@ -346,27 +410,37 @@ function BuyPanel({ ev, st }: { ev: EventData; st: ReturnType<typeof saleState> 
   const cost = ev.price * BigInt(qty);
   const short_ = !ev.free && balance.data !== undefined && balance.data < cost;
 
-  const reason =
+  // The verdict in words. The per-wallet limit counts tickets this wallet has bought, not tickets it holds.
+  const limitNote = ev.rules.walletLimit
+    ? t(`Each wallet can buy up to ${ev.rules.walletLimit}. This wallet has bought ${boughtN}.`, `每个钱包最多可买 ${ev.rules.walletLimit} 张，这个钱包已买 ${boughtN} 张。`)
+    : undefined;
+  const [no, noWhy]: [string, string | undefined] =
     st === 'cancelled'
-      ? t('The event was cancelled, so nothing sells.', '活动已取消，停止售票。')
+      ? [t('Cancelled', '已取消'), t('The event was cancelled, so nothing sells.', '活动已取消，停止售票。')]
       : st === 'soldout'
-        ? t('Sold out. Check the resale market.', '已售罄。去转售市场看看。')
+        ? [t('Sold out', '已售罄'), t('Check the resale market.', '去转售市场看看。')]
         : st === 'notyet'
-          ? t(`Sales open ${fmtDateTime(ev.schedule.saleStart, lang)}.`, `${fmtDateTime(ev.schedule.saleStart, lang)} 开售。`)
+          ? [t('Not on sale yet', '还没开售'), t(`Sales open ${fmtDateTime(ev.schedule.saleStart, lang)}.`, `${fmtDateTime(ev.schedule.saleStart, lang)} 开售。`)]
           : st === 'ended'
-            ? t('Sales have closed.', '已停止售票。')
+            ? [t('Sales have closed', '已停止售票'), undefined]
             : ev.rules.walletLimit && walletLeft < qty
-              ? t(`You can hold at most ${ev.rules.walletLimit} per wallet.`, `每个钱包最多 ${ev.rules.walletLimit} 张。`)
+              ? [walletLeft === 0 ? t('Limit reached', '已达上限') : t(`You can buy ${walletLeft} more`, `你还能买 ${walletLeft} 张`), limitNote]
               : left < qty
-                ? t(`Only ${left} left.`, `只剩 ${left} 张。`)
-                : undefined;
+                ? [t(`Only ${left} left`, `只剩 ${left} 张`), undefined]
+                : [t('Not allowed right now', '现在不允许'), undefined];
+  const yes =
+    address && ev.rules.walletLimit
+      ? boughtN === 0
+        ? t(`You can buy up to ${walletLeft}`, `你最多可买 ${walletLeft} 张`)
+        : t(`You can buy ${walletLeft} more`, `你还能买 ${walletLeft} 张`)
+      : t(`On sale · ${left} left`, `在售 · 剩 ${left} 张`);
 
   const buy = () =>
     run.run(
       async () => {
         const c = await ctx();
         const ok = await previewSale(ev.id, qty, c.account);
-        if (!ok) throw new Error(t('The Sale chip said no. The locked rules do not allow this purchase right now.', '售票芯片拒绝了。锁定的规则现在不允许这次购买。'));
+        if (!ok) throw new Error(t('The locked rules do not allow this purchase right now.', '锁定的规则现在不允许这次购买。'));
         const r = await buyTickets(c, ev, qty, mode);
         setResult(r);
         return r;
@@ -423,7 +497,9 @@ function BuyPanel({ ev, st }: { ev: EventData; st: ReturnType<typeof saleState> 
           {t('How many', '数量')}
           {ev.rules.walletLimit ? (
             <span className="xs muted" style={{ display: 'block' }}>
-              {t(`Up to ${ev.rules.walletLimit} per wallet`, `每个钱包最多 ${ev.rules.walletLimit} 张`)}
+              {address && boughtN > 0
+                ? t(`This wallet has bought ${boughtN} of ${ev.rules.walletLimit}`, `这个钱包已买 ${boughtN}/${ev.rules.walletLimit} 张`)
+                : t(`Up to ${ev.rules.walletLimit} per wallet`, `每个钱包最多 ${ev.rules.walletLimit} 张`)}
             </span>
           ) : null}
         </span>
@@ -440,22 +516,26 @@ function BuyPanel({ ev, st }: { ev: EventData; st: ReturnType<typeof saleState> 
 
       <Stamp
         state={verdictOf(verdict)}
-        allowed={t('Sale chip: yes', '售票芯片：允许')}
-        blocked={t('Sale chip: no', '售票芯片：拒绝')}
-        checking={t('Asking the Sale chip…', '正在询问售票芯片…')}
-        note={verdict.data === false ? reason : undefined}
+        allowed={yes}
+        blocked={no}
+        blockedTone={st === 'notyet' ? 'calm' : 'stop'}
+        checking={t('Checking…', '正在检查…')}
+        note={verdict.data === false ? noWhy : undefined}
+        seal="sale"
       />
 
       {!ev.free && (
         <div className="receipt">
-          <div>
-            <span>
-              {qty} × {formatAmount(ev.price)} {ev.symbol}
-            </span>
-            <span>
-              {formatAmount(cost)} {ev.symbol}
-            </span>
-          </div>
+          {qty > 1 && (
+            <div>
+              <span>
+                {qty} × {formatAmount(ev.price)} {ev.symbol}
+              </span>
+              <span>
+                {formatAmount(cost)} {ev.symbol}
+              </span>
+            </div>
+          )}
           <div>
             <span>{t('Fees', '手续费')}</span>
             <span>{mode === 'gasless' ? t('0.00 (no gas)', '0.00（免 gas）') : t('a little OKB gas', '少量 OKB gas')}</span>
@@ -484,12 +564,29 @@ function BuyPanel({ ev, st }: { ev: EventData; st: ReturnType<typeof saleState> 
       )}
       {short_ && <FaucetButton address={address} block />}
 
+      {isConnected && verdict.data === true && !short_ && (
+        <Presign>
+          {mode === 'gasless'
+            ? ev.free
+              ? t('Your wallet will ask you to confirm. It’s a signature, not a transaction: no gas.', '钱包会请你确认。这是签名，不是交易：无需 gas。')
+              : t(
+                  `Your wallet will ask you to approve paying ${formatAmount(cost)} ${ev.symbol} to FairPass. It’s a signature, not a transaction: no gas.`,
+                  `钱包会请你批准向 FairPass 支付 ${formatAmount(cost)} ${ev.symbol}。这是签名，不是交易：无需 gas。`,
+                )
+            : ev.free
+              ? t('Your wallet will send one transaction. It needs a tiny bit of OKB for gas.', '钱包会发送一笔交易，需要极少量 OKB 作为 gas。')
+              : t('Your wallet will ask twice: allow the payment, then buy. Each needs a tiny bit of OKB for gas.', '钱包会请求两次：先授权付款，再购买。每次都需要极少量 OKB 作为 gas。')}
+        </Presign>
+      )}
       {!isConnected ? (
-        <button className="btn btn--primary btn--block" onClick={connect.open}>
-          {t('Connect a wallet to continue', '连接钱包以继续')}
-        </button>
+        <>
+          <button className="btn btn--primary btn--block" onClick={connect.open} data-buy-cta>
+            {t('Connect a wallet to continue', '连接钱包以继续')}
+          </button>
+          {st === 'open' && <FirstTime />}
+        </>
       ) : (
-        <button className="btn btn--primary btn--block" disabled={run.busy || verdict.data !== true || short_} onClick={buy}>
+        <button className="btn btn--primary btn--block" disabled={run.busy || verdict.data !== true || short_} onClick={buy} data-buy-cta>
           {ev.free
             ? qty > 1
               ? t(`Get ${qty} tickets`, `领取 ${qty} 张`)

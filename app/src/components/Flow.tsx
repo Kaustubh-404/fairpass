@@ -6,6 +6,7 @@ import { useT } from '../i18n';
 import type { Mode } from '../lib/actions';
 import { useGasless } from '../lib/wallet';
 import { useToast } from './Toast';
+import { IPen } from './Icons';
 
 export type Phase = 'idle' | 'working' | 'done' | 'error';
 
@@ -84,6 +85,10 @@ export function useMode(): [Mode, (m: Mode) => void, boolean] {
   return [mode, setPref, g.available];
 }
 
+/**
+ * Who pays the network fee. Gas-free is the default and needs no explanation up front; paying it
+ * yourself lives behind one "Advanced" disclosure.
+ */
 export function ModeNote({ mode, setMode, available, gaslessWhat }: { mode: Mode; setMode: (m: Mode) => void; available: boolean; gaslessWhat?: string }) {
   const t = useT();
   if (IS_DEWEB)
@@ -97,19 +102,32 @@ export function ModeNote({ mode, setMode, available, gaslessWhat }: { mode: Mode
         )}
       </p>
     );
-  return mode === 'gasless' ? (
-    <p className="xs muted">
-      {gaslessWhat ?? t('No gas needed: you only confirm in your wallet.', '无需 gas：只需在钱包里确认。')}{' '}
-      <button className="btn btn--quiet btn--sm" type="button" onClick={() => setMode('direct')}>
-        {t('Pay the gas myself', '我自己付 gas')}
-      </button>
-    </p>
-  ) : (
-    <p className="xs muted">
-      {t('Your wallet pays a tiny bit of OKB gas.', '由你的钱包支付极少量 OKB gas。')}{' '}
-      <button className="btn btn--quiet btn--sm" type="button" onClick={() => setMode('gasless')}>
-        {t('Go gas-free instead', '改用免 gas')}
-      </button>
+  return (
+    <details className="advanced" open={mode === 'direct' || undefined}>
+      <summary className="disclose">{t('Advanced: pay the gas myself', '高级：我自己付 gas')}</summary>
+      <div>
+        <p className="xs muted">
+          {gaslessWhat ??
+            t(
+              'Normally you only confirm in your wallet and FairPass pays the network fee (gas).',
+              '通常你只需在钱包里确认，网络手续费（gas）由 FairPass 支付。',
+            )}
+        </p>
+        <label className="check">
+          <input type="checkbox" checked={mode === 'direct'} onChange={(e) => setMode(e.target.checked ? 'direct' : 'gasless')} />
+          <span>{t('Pay the gas from my own wallet (a tiny bit of OKB)', '用我自己的钱包付 gas（极少量 OKB）')}</span>
+        </label>
+      </div>
+    </details>
+  );
+}
+
+/** One line before every signature: what the wallet is about to ask, in plain words. */
+export function Presign({ children }: { children: ReactNode }) {
+  return (
+    <p className="presign">
+      <IPen />
+      <span>{children}</span>
     </p>
   );
 }

@@ -13,7 +13,26 @@ import { deployment, REPO_URL, STAND_IN } from '../env';
 import { useLang, useT } from '../i18n';
 import { fp, publicClient } from '../lib/client';
 import { ChipGlyph, useChipName, type ChipKind } from '../components/Chip';
+import { CopyButton } from '../components/Copy';
 import { ICheck, IX } from '../components/Icons';
+import { Spinner } from '../components/Spinner';
+import { short } from '../lib/format';
+
+/** "0x3f2a9c…b81d04": enough of a 64-character fingerprint to recognise it. */
+const shortHash = (h: string) => `${h.slice(0, 10)}…${h.slice(-8)}`;
+
+/** An address that wraps nowhere: short form, a link to the explorer, and a copy button. */
+function Addr({ a }: { a: string }) {
+  const t = useT();
+  return (
+    <span className="copyline" style={{ justifyContent: 'flex-end' }}>
+      <a href={explorerAddress(a as Address)} target="_blank" rel="noreferrer noopener" className="num">
+        {short(a)}
+      </a>
+      <CopyButton text={a} label={t('Copy the address', '复制地址')} />
+    </span>
+  );
+}
 
 const KINDS: ChipKind[] = ['sale', 'resale', 'escrow', 'door'];
 const FN = {
@@ -124,7 +143,7 @@ export default function Verify() {
           </p>
         ) : (
           <>
-          {ev.isLoading && <span className="spinner" />}
+          {ev.isLoading && <Spinner />}
           {ev.isError && <p className="note">{t('Could not read the evaluator status.', '无法读取求值器状态。')}</p>}
           {ev.data && (
             <>
@@ -133,15 +152,15 @@ export default function Verify() {
                   ? t('Evaluator unchanged since the 22 Oct 2026 TapeOut freeze.', '求值器自 2026 年 10 月 22 日 TapeOut 冻结以来未变。')
                   : t('TapeOut changed its evaluator since the freeze; results may differ.', 'TapeOut 在冻结后更换了求值器，结果可能不同。')}
               </p>
-              <dl className="kv">
+              <dl className="kv kv--stack">
                 <dt>{t('Current implementation', '当前实现')}</dt>
                 <dd>
-                  <a href={explorerAddress(ev.data.implementation)} target="_blank" rel="noreferrer noopener" className="mono-addr">
-                    {ev.data.implementation}
-                  </a>
+                  <Addr a={ev.data.implementation} />
                 </dd>
                 <dt>{t('At the freeze', '冻结时')}</dt>
-                <dd className="mono-addr">{TAPEOUT_FROZEN_IMPLEMENTATION}</dd>
+                <dd>
+                  <Addr a={TAPEOUT_FROZEN_IMPLEMENTATION} />
+                </dd>
               </dl>
               {ev.data.sealed === false && (
                 <p className="small">
@@ -162,9 +181,12 @@ export default function Verify() {
         <p className="small">
           {t('No owner, no upgrade path, no admin function that can move escrowed money. Its only treasury power is collecting the 1% fees it has already earned.', '没有所有者、不可升级，也没有任何能挪动托管资金的管理函数。金库唯一的权力是领取已经赚到的 1% 手续费。')}
         </p>
-        <a className="mono-addr small" href={explorerAddress(deployment.fairpass)} target="_blank" rel="noreferrer noopener">
-          {deployment.fairpass}
-        </a>
+        <span className="copyline small">
+          <a className="mono-addr" href={explorerAddress(deployment.fairpass)} target="_blank" rel="noreferrer noopener">
+            {deployment.fairpass}
+          </a>
+          <CopyButton text={deployment.fairpass} label={t('Copy the contract address', '复制合约地址')} />
+        </span>
       </section>
     </div>
   );
@@ -177,22 +199,36 @@ function ChipCard({ c, processor }: { c: ChipReport; processor: Address }) {
   const meta = chips[c.kind];
   const ok = c.live === c.pinned;
   return (
-    <article className={`panel stack ${ok ? 'match' : 'mismatch'}`} aria-labelledby={`chip-${c.kind}`}>
-      <div className="spread">
-        <h2 id={`chip-${c.kind}`} className="row" style={{ fontSize: 'var(--fs-xl)' }}>
-          <ChipGlyph className="chipglyph-lg" /> {name} #{c.id.toString()}
-        </h2>
-        <span className={ok ? 'pill pill--go' : 'pill pill--stop'}>
-          {ok ? <ICheck width={14} height={14} /> : <IX width={14} height={14} />} {ok ? t('Fingerprint matches', '指纹一致') : t('Mismatch', '不一致')}
-        </span>
-      </div>
+    <article className={ok ? 'panel stack' : 'panel stack mismatch'} aria-labelledby={`chip-${c.kind}`}>
+      <h2 id={`chip-${c.kind}`} className="row" style={{ fontSize: 'var(--fs-xl)' }}>
+        <ChipGlyph className="chipglyph-lg" /> {name} #{c.id.toString()}
+      </h2>
       <p className="small">{lang === 'zh' ? zhSummary[c.kind] : meta.summary}</p>
-      <dl className="kv">
+      <div className={ok ? 'fp' : 'fp fp--bad'}>
+        {ok ? <ICheck /> : <IX />}
+        <div>
+          <b>{ok ? t('Fingerprint matches', '指纹一致') : t('Fingerprint does not match', '指纹不一致')}</b>
+          <span className="small">
+            {ok
+              ? t('The circuit read live from X Layer is exactly the one FairPass pinned:', '实时从 X Layer 读取的电路，正是 FairPass 固定的那一个：')
+              : t('The circuit on X Layer differs from the one FairPass pinned, so FairPass refuses to use it.', 'X Layer 上的电路与 FairPass 固定的不同，FairPass 会拒绝使用它。')}
+          </span>{' '}
+          <code className="num">{shortHash(c.pinned)}</code>
+        </div>
+      </div>
+      <details>
+        <summary className="disclose small">{t('Compare the full fingerprints', '对比完整指纹')}</summary>
+        <div className="verify-hash">
+          <span>{t('Pinned in FairPass', 'FairPass 中固定的指纹')}</span>
+          <code>{c.pinned}</code>
+          <span>{t('keccak256 of the netlist, read live', '实时读取的网表 keccak256')}</span>
+          <code>{c.live}</code>
+        </div>
+      </details>
+      <dl className="kv kv--stack">
         <dt>{t('Processor', '处理器')}</dt>
         <dd>
-          <a href={explorerAddress(processor)} target="_blank" rel="noreferrer noopener" className="mono-addr">
-            {processor}
-          </a>
+          <Addr a={processor} />
         </dd>
         <dt>{t('Circuit id', '电路编号')}</dt>
         <dd>{c.id.toString()}</dd>
@@ -203,12 +239,6 @@ function ChipCard({ c, processor }: { c: ChipReport; processor: Address }) {
           {c.nIn} / {c.nOut} / {c.nState}
         </dd>
       </dl>
-      <div className="verify-hash">
-        <span>{t('Pinned in FairPass', 'FairPass 中固定的指纹')}</span>
-        <code>{c.pinned}</code>
-        <span>{t('keccak256 of the netlist, read live', '实时读取的网表 keccak256')}</span>
-        <code>{c.live}</code>
-      </div>
       <div className="row">
         <button className="btn btn--sm" onClick={() => download(`fairpass-${c.kind}-chip-${c.id}.netlist`, c.netlist)}>
           {t(`Download the netlist (${((c.netlist.length - 2) / 2).toLocaleString()} bytes)`, `下载网表（${((c.netlist.length - 2) / 2).toLocaleString()} 字节）`)}

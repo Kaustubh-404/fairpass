@@ -4,15 +4,15 @@ import { formatAmount, maxResaleCents } from '@fairpass/shared';
 import { IS_LOCAL } from '../env';
 import { useLang, useT } from '../i18n';
 import { buyResale, previewResalePrice } from '../lib/actions';
-import { useListings, useNow, useTokenBalance, type EventData, type TicketData } from '../lib/data';
+import { isTestEvent, useListings, useNow, useTokenBalance, type EventData, type TicketData } from '../lib/data';
 import { dateParts, fmtDateTime, sameAddr, short } from '../lib/format';
-import { href } from '../lib/router';
+import { href, useRoute } from '../lib/router';
 import { useWallet } from '../lib/wallet';
-import { ErrorNote, ModeNote, TxLink, useMode, useRun, Working } from '../components/Flow';
+import { ErrorNote, ModeNote, Presign, TxLink, useMode, useRun, Working } from '../components/Flow';
 import { ICheck } from '../components/Icons';
 import { Sheet } from '../components/Sheet';
 import { Stamp, verdictOf } from '../components/Stamp';
-import { useConnectSheet } from '../components/Wallet';
+import { FirstTime, useConnectSheet } from '../components/Wallet';
 import { FaucetButton } from '../components/Faucet';
 
 interface Item {
@@ -26,7 +26,9 @@ export default function Market() {
   const q = useListings();
   const now = useNow();
   const [buying, setBuying] = useState<Item | null>(null);
-  const items = (q.data ?? []).filter((x) => x.event && x.event.schedule.start > now).sort((a, b) => a.event.schedule.start - b.event.schedule.start);
+  // Rehearsal ("[test] …") events stay off the public list; #/market?test=1 shows them too.
+  const withTests = useRoute().query.get('test') === '1';
+  const items = (q.data ?? []).filter((x) => x.event && x.event.schedule.start > now && (withTests || !isTestEvent(x.event))).sort((a, b) => a.event.schedule.start - b.event.schedule.start);
   return (
     <div className="wrap">
       <div className="page-head">
@@ -45,10 +47,21 @@ export default function Market() {
         </div>
       ) : items.length === 0 ? (
         <div className="empty">
-          <p>{t('No tickets for resale right now.', '目前没有转售的门票。')}</p>
-          <a className="btn" href={href('/events')}>
-            {t('Browse events', '浏览活动')}
-          </a>
+          <h2 style={{ fontSize: 'var(--fs-xl)' }}>{t('No tickets for resale right now', '目前没有转售的门票')}</h2>
+          <p className="prose">
+            {t(
+              'Have a ticket you can’t use? Sell it from My tickets, up to the cap the organizer locked. Looking for one? New listings show up here.',
+              '有用不上的票？在“我的票”中转售，价格不超过主办方锁定的上限。想买票？新的转售会出现在这里。',
+            )}
+          </p>
+          <div className="row" style={{ justifyContent: 'center' }}>
+            <a className="btn btn--primary" href={href('/me')}>
+              {t('Sell from My tickets', '去“我的票”转售')}
+            </a>
+            <a className="btn" href={href('/events')}>
+              {t('Browse events', '浏览活动')}
+            </a>
+          </div>
         </div>
       ) : (
         <div className="grid grid--2">
@@ -160,10 +173,11 @@ function BuyResale({ item, onClose }: { item: Item; onClose: () => void }) {
       </div>
       <Stamp
         state={verdictOf(verdict)}
-        allowed={t('Resale chip: allowed', '转售芯片：允许')}
-        blocked={t('Blocked by the Resale chip', '被转售芯片拦下')}
-        checking={t('Asking the Resale chip…', '正在询问转售芯片…')}
-        note={verdict.data ? t('This price is within the cap locked by the organizer.', '这个价格在主办方锁定的上限以内。') : undefined}
+        allowed={t('OK · within the locked cap', '可以 · 在锁定上限内')}
+        blocked={t('Can’t be bought now', '现在不能购买')}
+        checking={t('Checking…', '正在检查…')}
+        note={verdict.data ? t('The organizer locked this cap when the event was created.', '这个上限是主办方在创建活动时锁定的。') : undefined}
+        seal="resale"
       />
       <div className="receipt">
         <div>
@@ -190,10 +204,23 @@ function BuyResale({ item, onClose }: { item: Item; onClose: () => void }) {
         </div>
       )}
       {short_ && <FaucetButton address={address} block />}
+      {isConnected && verdict.data === true && !short_ && (
+        <Presign>
+          {mode === 'gasless'
+            ? t(
+                `Your wallet will ask you to approve paying ${formatAmount(price)} ${ev.symbol} to FairPass. It’s a signature, not a transaction: no gas.`,
+                `钱包会请你批准向 FairPass 支付 ${formatAmount(price)} ${ev.symbol}。这是签名，不是交易：无需 gas。`,
+              )
+            : t('Your wallet will ask twice: allow the payment, then buy. Each needs a tiny bit of OKB for gas.', '钱包会请求两次：先授权付款，再购买。每次都需要极少量 OKB 作为 gas。')}
+        </Presign>
+      )}
       {!isConnected ? (
-        <button className="btn btn--primary btn--block" onClick={connect.open}>
-          {t('Connect a wallet to continue', '连接钱包以继续')}
-        </button>
+        <>
+          <button className="btn btn--primary btn--block" onClick={connect.open}>
+            {t('Connect a wallet to continue', '连接钱包以继续')}
+          </button>
+          <FirstTime />
+        </>
       ) : (
         <button
           className="btn btn--primary btn--block"
@@ -202,7 +229,7 @@ function BuyResale({ item, onClose }: { item: Item; onClose: () => void }) {
             run.run(
               async () => {
                 const c = await ctx();
-                if (!(await previewResalePrice(ev.id, price))) throw new Error(t('The Resale chip said no.', '转售芯片拒绝了。'));
+                if (!(await previewResalePrice(ev.id, price))) throw new Error(t('This listing can’t be bought right now.', '这张转售票现在不能购买。'));
                 return buyResale(c, ev, ticket.id, price, mode);
               },
               { toast: t('Ticket bought', '购票成功'), tx: (r) => r.txHash },
