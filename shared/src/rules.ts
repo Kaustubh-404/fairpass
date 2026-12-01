@@ -53,7 +53,18 @@ export function requiredCheckIns(sold: number, attendCode: number): number {
 }
 
 const money = (cents: number) => (cents / 100).toFixed(2);
-const hours = (secs: number) => (secs % 3600 === 0 ? `${secs / 3600}h` : `${Math.round(secs / 60)}m`);
+
+/**
+ * A length of time in words, one style everywhere: whole days as days ("3 days"), otherwise whole
+ * hours ("1 hour", "6 hours"), otherwise minutes. Chinese: "3 天", "1 小时", "30 分钟".
+ */
+export function fmtDuration(secs: number, lang: Lang = 'en'): string {
+  const zh = lang === 'zh';
+  const unit = (n: number, en: string, cn: string) => (zh ? `${n} ${cn}` : `${n} ${en}${n === 1 ? '' : 's'}`);
+  if (secs >= 86_400 && secs % 86_400 === 0) return unit(secs / 86_400, 'day', '天');
+  if (secs >= 3_600 && secs % 3_600 === 0) return unit(secs / 3_600, 'hour', '小时');
+  return unit(Math.max(1, Math.round(secs / 60)), 'minute', '分钟');
+}
 
 export interface RuleLine {
   chip: 'sale' | 'resale' | 'escrow' | 'door';
@@ -66,6 +77,7 @@ export function describeRules(r: RulesLike, symbol: string, lang: Lang = 'en'): 
   const cap = maxResaleCents(r.priceCents, r.capCode);
   const att = ATTEND_OPTIONS.find((o) => o.code === r.attendCode) ?? ATTEND_OPTIONS[0];
   const zh = lang === 'zh';
+  const hours = (secs: number) => fmtDuration(secs, lang);
   const lines: RuleLine[] = [];
 
   lines.push({
@@ -93,8 +105,8 @@ export function describeRules(r: RulesLike, symbol: string, lang: Lang = 'en'): 
       chip: 'resale',
       title: zh ? '转售上限' : 'Resale cap',
       detail: zh
-        ? `转售价最高 ${money(cap)} ${symbol}，开场前 ${hours(r.resaleCutoff)} 停止转售。主办方每笔转售分得 ${r.royaltyBps / 100}%。`
-        : `Resale is capped at ${money(cap)} ${symbol} and closes ${hours(r.resaleCutoff)} before the start. The organizer earns ${r.royaltyBps / 100}% of each resale.`,
+        ? `转售价最高 ${money(cap)} ${symbol}，${r.resaleCutoff ? `开场前 ${hours(r.resaleCutoff)}` : '开场时'}停止转售。${r.royaltyBps ? `主办方每笔转售分得 ${r.royaltyBps / 100}%。` : ''}`
+        : `Resale is capped at ${money(cap)} ${symbol} and closes ${r.resaleCutoff ? `${hours(r.resaleCutoff)} before the start` : 'at the start'}.${r.royaltyBps ? ` The organizer earns ${r.royaltyBps / 100}% of each resale.` : ''}`,
     });
   }
   lines.push({

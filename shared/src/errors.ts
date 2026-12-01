@@ -15,7 +15,7 @@ export const BAD_PARAMS: Record<number, string> = {
   8: 'The sale must end after it starts.',
   9: 'The sale must end before the event starts.',
   10: 'Dates invalid: the event must end after it starts, last at most 30 days, and a postponement can only move the end and doors later (at most a year).',
-  11: 'Doors must open at most 24h before the start and before the end.',
+  11: 'Doors must open at most 24 hours before the start, and before the end.',
   12: 'The event must end in the future (and before 2096).',
   13: 'Unknown resale cap.',
   14: 'Resale cutoff is too long.',
