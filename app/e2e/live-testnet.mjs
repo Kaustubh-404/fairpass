@@ -53,7 +53,8 @@ if (process.env.FUNDER_KEY) {
 }
 await faucet(org.p);
 await org.p.goto(BASE + '#/create');
-await org.p.getByLabel('Event name').fill('Live Testnet Night');
+// Titles of events this test creates start with "[test]": the app keeps them off public lists.
+await org.p.getByLabel('Event name').fill('[test] Live Testnet Night');
 await org.p.getByLabel('Venue').fill('Hall B');
 await org.p.getByRole('button', { name: 'Next' }).click();
 await org.p.locator('#price').fill('10');
@@ -74,16 +75,17 @@ await faucet(buyer.p);
 await buyer.p.goto(eventUrl);
 const buy = buyer.p.locator('section[aria-labelledby="buy"]');
 await buy.locator('.stamp--go').waitFor({ timeout: 30000 });
-log('buy panel:', (await buy.locator('p.xs').first().innerText()).replace(/\n/g, ' '));
+log('buy panel:', (await stampText(buyer.p, buy)).replace(/\n/g, ' '), '|', (await buy.locator('.presign').first().innerText()).replace(/\n/g, ' '));
 await buy.getByRole('button', { name: /^Pay 10\.00 tUSD$/ }).click();
 await buyer.p.getByRole('heading', { name: 'Your ticket' }).waitFor({ timeout: 120000 });
 const tid = (await buyer.p.locator('section[aria-labelledby="bought"] .stub__big').first().innerText()).trim();
 log('bought ticket', tid);
 
-// 3) Buyer tries to scalp, then lists fairly.
+// 3) Buyer tries to scalp, then lists fairly (Sell opens a sheet from the ticket page).
 await buyer.p.goto(BASE + '#/me/' + tid);
-const sell = buyer.p.locator('section[aria-labelledby="sell"]');
-await sell.waitFor({ timeout: 60000 });
+await buyer.p.getByRole('button', { name: 'Sell', exact: true }).click({ timeout: 60000 });
+const sell = buyer.p.locator('dialog.sheet[open]');
+await sell.locator('#sell-price').waitFor({ timeout: 30000 });
 await buyer.p.waitForTimeout(2000);
 await buyer.p.locator('#sell-price').fill('30');
 await buyer.p.waitForTimeout(2500);
@@ -93,13 +95,13 @@ await buyer.p.waitForTimeout(2500);
 log('sell @11:', (await stampText(buyer.p, sell)).replace(/\n/g, ' '), '|', (await sell.locator('.receipt').innerText()).replace(/\n/g, ' '));
 await sell.getByRole('button', { name: 'List for 11.00 tUSD' }).click();
 await buyer.p.locator('section[aria-labelledby="listed"]').waitFor({ timeout: 120000 });
-log('listed:', await buyer.p.locator('section[aria-labelledby="listed"] p').first().innerText());
+log('listed:', await buyer.p.locator('section[aria-labelledby="listed"] h3').first().innerText());
 
 // 4) Organizer's friend (second wallet) buys it on the market, gasless.
 const fan = await person();
 log('fan', fan.account.address);
 await faucet(fan.p);
-await fan.p.goto(BASE + '#/market');
+await fan.p.goto(BASE + '#/market?test=1');
 const card = fan.p.locator('article.ticket', { hasText: 'No. ' + tid });
 await card.waitFor({ timeout: 60000 });
 log('market card:', (await card.innerText()).replace(/\n/g, ' | '));
@@ -117,7 +119,7 @@ log('resale: the ticket is yours');
 await fan.p.goto(BASE + '#/verify');
 await fan.p.locator('.note--go, .note--stop').first().waitFor({ timeout: 60000 });
 log('verify:', await fan.p.locator('.note').first().innerText());
-for (const a of await fan.p.locator('article.panel').all()) log('  ', (await a.locator('h2').innerText()), '|', await a.locator('.pill').innerText());
+for (const a of await fan.p.locator('article.panel').all()) log('  ', (await a.locator('h2').innerText()), '|', await a.locator('.fp b').innerText());
 await buyer.p.goto(eventUrl);
 await buyer.p.waitForTimeout(4000);
 await browser.close();
