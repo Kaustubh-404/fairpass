@@ -1,0 +1,13 @@
+{
+  "name": "@fairpass/tools",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "deweb": "node src/deweb-publish.ts"
+  },
+  "dependencies": {
+    "@fairpass/shared": "workspace:*",
+    "viem": "^2.38.0"
+  },
+  "devDependencies": { "@types/node": "^24.0.0", "typescript": "^5.9.0" }
+}
