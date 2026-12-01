@@ -1,0 +1,9 @@
+{
+  "name": "@fairpass/contracts",
+  "private": true,
+  "description": "FairPass smart contracts (Foundry). OpenZeppelin is installed with npm.",
+  "license": "MIT",
+  "dependencies": {
+    "@openzeppelin/contracts": "^5.4.0"
+  }
+}
