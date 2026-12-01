@@ -1,0 +1,16 @@
+{
+  "name": "fairpass",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "chips": "pnpm --filter @fairpass/circuits build",
+    "abi": "node scripts/export-abi.mjs",
+    "test:chips": "pnpm --filter @fairpass/circuits test",
+    "test:contracts": "cd contracts && forge test",
+    "test:fork": "cd contracts && FORK=1 forge test --match-contract ForkTest -vv",
+    "test": "pnpm test:chips && pnpm test:contracts && pnpm --filter relayer test",
+    "test:e2e": "cd relayer && E2E=1 node --test test/e2e.test.ts",
+    "deweb": "node tools/src/deweb-publish.ts"
+  },
+  "packageManager": "pnpm@10.18.2"
+}

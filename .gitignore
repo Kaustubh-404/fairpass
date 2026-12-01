@@ -1,0 +1,15 @@
+node_modules/
+.env
+.env.*
+!.env.example
+*.key
+data/
+dist/
+app/screenshots/
+contracts/out/
+contracts/cache/
+contracts/broadcast/
+contracts/deployments/local.json
+contracts/deployments/testnet-rehearsal.json
+circuits/node_modules/
+.DS_Store

@@ -1,0 +1,6 @@
+packages:
+  - circuits
+  - shared
+  - app
+  - relayer
+  - tools
