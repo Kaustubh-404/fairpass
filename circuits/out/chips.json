@@ -1,0 +1,34 @@
+{
+  "sale": {
+    "title": "FairPass Sale Rules v1",
+    "nIn": 185,
+    "nOut": 1,
+    "nState": 0,
+    "gates": 925,
+    "netlistHash": "0xde167619be8be15d59b97851b10e342a10d438c46027cf165cc3ab70da307314"
+  },
+  "resale": {
+    "title": "FairPass Resale Rules v1",
+    "nIn": 135,
+    "nOut": 1,
+    "nState": 0,
+    "gates": 1290,
+    "netlistHash": "0xbee24c4ad284cb6c3e752d8961050bd32848ccdc8101202efca99ba5c83d8ec7"
+  },
+  "escrow": {
+    "title": "FairPass Escrow Rules v1",
+    "nIn": 253,
+    "nOut": 3,
+    "nState": 0,
+    "gates": 1647,
+    "netlistHash": "0xab440282a867fd5bb4bd90de204a251ad66a9976d134aa8d4df2b55d268655ad"
+  },
+  "door": {
+    "title": "FairPass Door Rules v1",
+    "nIn": 98,
+    "nOut": 1,
+    "nState": 1,
+    "gates": 365,
+    "netlistHash": "0x8b3cf2a6d1a8c043797b9b4c5a26895a6e05e9dd979118a09a37243a9b514743"
+  }
+}

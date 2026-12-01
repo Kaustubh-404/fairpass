@@ -1,0 +1,629 @@
+{
+  "key": "door",
+  "vectors": [
+    {
+      "values": [
+        0,
+        0,
+        1063339199,
+        1,
+        0
+      ],
+      "inputs": "0x000000007e89c27e0200000000",
+      "state": "0x00",
+      "outputs": "0x00",
+      "newState": "0x00"
+    },
+    {
+      "values": [
+        0,
+        835025941,
+        835025565,
+        835025564,
+        0
+      ],
+      "inputs": "0x2af88a633af58a6338f58a6300",
+      "state": "0x00",
+      "outputs": "0x00",
+      "newState": "0x00"
+    },
+    {
+      "values": [
+        1,
+        0,
+        3068704462,
+        728836989,
+        0
+      ],
+      "inputs": "0x010000009c6dd16dfb56e25600",
+      "state": "0x00",
+      "outputs": "0x00",
+      "newState": "0x00"
+    },
+    {
+      "values": [
+        1,
+        0,
+        1498047153,
+        1498046531,
+        1
+      ],
+      "inputs": "0x0100000062c594b286c094b202",
+      "state": "0x01",
+      "outputs": "0x00",
+      "newState": "0x01"
+    },
+    {
+      "values": [
+        0,
+        4294967294,
+        1758654517,
+        2123869610,
+        1
+      ],
+      "inputs": "0xfcffffff6be0a5d1545b2ffd02",
+      "state": "0x01",
+      "outputs": "0x00",
+      "newState": "0x01"
+    },
+    {
+      "values": [
+        0,
+        2069613964,
+        2069613499,
+        2069613499,
+        0
+      ],
+      "inputs": "0x189bb7f67697b7f67697b7f600",
+      "state": "0x00",
+      "outputs": "0x00",
+      "newState": "0x00"
+    },
+    {
+      "values": [
+        0,
+        920372508,
+        920370768,
+        920371539,
+        1
+      ],
+      "inputs": "0x388ab76da07cb76da682b76d02",
+      "state": "0x01",
+      "outputs": "0x00",
+      "newState": "0x01"
+    },
+    {
+      "values": [
+        0,
+        416439215,
+        416439037,
+        4150678488,
+        0
+      ],
+      "inputs": "0x5eb7a431fab5a431b0a7ccee01",
+      "state": "0x01",
+      "outputs": "0x00",
+      "newState": "0x01"
+    },
+    {
+      "values": [
+        1,
+        76222709,
+        1295166078,
+        76221881,
+        1
+      ],
+      "inputs": "0xeb211609fc54659a721b160902",
+      "state": "0x01",
+      "outputs": "0x00",
+      "newState": "0x01"
+    },
+    {
+      "values": [
+        1,
+        2069358978,
+        2069357793,
+        1534190250,
+        0
+      ],
+      "inputs": "0x05d3aff6c2c9aff654c5e3b600",
+      "state": "0x00",
+      "outputs": "0x00",
+      "newState": "0x00"
+    },
+    {
+      "values": [
+        1,
+        2874537836,
+        1620601545,
+        1620602058,
+        0
+      ],
+      "inputs": "0xd9eeab5693d530c194d930c100",
+      "state": "0x01",
+      "outputs": "0x00",
+      "newState": "0x01"
+    },
+    {
+      "values": [
+        0,
+        1918559333,
+        1918559333,
+        1918559353,
+        1
+      ],
+      "inputs": "0xcac8b5e4cac8b5e4f2c8b5e402",
+      "state": "0x01",
+      "outputs": "0x00",
+      "newState": "0x01"
+    },
+    {
+      "values": [
+        0,
+        722616880,
+        722616879,
+        722616880,
+        1
+      ],
+      "inputs": "0x608424565e8424566084245602",
+      "state": "0x01",
+      "outputs": "0x00",
+      "newState": "0x01"
+    },
+    {
+      "values": [
+        0,
+        1049226913,
+        4294967295,
+        1049226397,
+        0
+      ],
+      "inputs": "0x42dd137dfeffffff3bd9137d00",
+      "state": "0x00",
+      "outputs": "0x00",
+      "newState": "0x00"
+    },
+    {
+      "values": [
+        0,
+        1664209124,
+        1,
+        2840047470,
+        1
+      ],
+      "inputs": "0xc8a163c602000000dc5e8f5203",
+      "state": "0x01",
+      "outputs": "0x00",
+      "newState": "0x01"
+    },
+    {
+      "values": [
+        1,
+        1864511326,
+        1864511324,
+        1864511326,
+        1
+      ],
+      "inputs": "0xbd5e44deb85e44debc5e44de02",
+      "state": "0x00",
+      "outputs": "0x00",
+      "newState": "0x00"
+    },
+    {
+      "values": [
+        0,
+        1644805957,
+        0,
+        1644806363,
+        0
+      ],
+      "inputs": "0x8a7e13c400000000b68113c400",
+      "state": "0x00",
+      "outputs": "0x00",
+      "newState": "0x00"
+    },
+    {
+      "values": [
+        0,
+        1725519100,
+        4294967295,
+        1725518279,
+        1
+      ],
+      "inputs": "0xf8a9b2cdfeffffff8fa3b2cd02",
+      "state": "0x00",
+      "outputs": "0x00",
+      "newState": "0x00"
+    },
+    {
+      "values": [
+        0,
+        4294967295,
+        896408706,
+        896409198,
+        1
+      ],
+      "inputs": "0xfeffffff0539dc6adc3cdc6a02",
+      "state": "0x01",
+      "outputs": "0x00",
+      "newState": "0x01"
+    },
+    {
+      "values": [
+        0,
+        1,
+        3778824714,
+        1280189262,
+        1
+      ],
+      "inputs": "0x02000000149478c29d469c9802",
+      "state": "0x01",
+      "outputs": "0x00",
+      "newState": "0x01"
+    },
+    {
+      "values": [
+        1,
+        2100049572,
+        2649230101,
+        2100049342,
+        0
+      ],
+      "inputs": "0x496d58fa2a16d03b7d6b58fa00",
+      "state": "0x00",
+      "outputs": "0x00",
+      "newState": "0x00"
+    },
+    {
+      "values": [
+        0,
+        358420997,
+        3104342640,
+        358421388,
+        0
+      ],
+      "inputs": "0x0a24ba2ae00411721927ba2a00",
+      "state": "0x01",
+      "outputs": "0x00",
+      "newState": "0x01"
+    },
+    {
+      "values": [
+        1,
+        1630322316,
+        1630322316,
+        1630322316,
+        1
+      ],
+      "inputs": "0x197d59c2187d59c2187d59c202",
+      "state": "0x01",
+      "outputs": "0x00",
+      "newState": "0x01"
+    },
+    {
+      "values": [
+        0,
+        1504184422,
+        1288123214,
+        1288124000,
+        1
+      ],
+      "inputs": "0xcc1050b39c668e99c06c8e9902",
+      "state": "0x00",
+      "outputs": "0x00",
+      "newState": "0x00"
+    },
+    {
+      "values": [
+        1,
+        293898459,
+        293898460,
+        2872907138,
+        0
+      ],
+      "inputs": "0xb7110923b8110923042b7a5601",
+      "state": "0x01",
+      "outputs": "0x00",
+      "newState": "0x01"
+    },
+    {
+      "values": [
+        0,
+        2123849998,
+        2123849998,
+        1100547951,
+        1
+      ],
+      "inputs": "0x1cc22efd1cc22efdde0e328302",
+      "state": "0x01",
+      "outputs": "0x00",
+      "newState": "0x01"
+    },
+    {
+      "values": [
+        1,
+        988078389,
+        988077644,
+        988078390,
+        1
+      ],
+      "inputs": "0x6bc2c97598bcc9756cc2c97502",
+      "state": "0x01",
+      "outputs": "0x00",
+      "newState": "0x01"
+    },
+    {
+      "values": [
+        1,
+        2000296899,
+        2000295495,
+        2000296152,
+        0
+      ],
+      "inputs": "0x873774ee8e2c74eeb03174ee00",
+      "state": "0x01",
+      "outputs": "0x00",
+      "newState": "0x01"
+    },
+    {
+      "values": [
+        0,
+        322922486,
+        322922945,
+        2814466871,
+        0
+      ],
+      "inputs": "0xeccf7e2682d37e266eb6824f01",
+      "state": "0x00",
+      "outputs": "0x00",
+      "newState": "0x00"
+    },
+    {
+      "values": [
+        1,
+        1897363527,
+        1897363529,
+        1,
+        1
+      ],
+      "inputs": "0x8ff02ee292f02ee20200000002",
+      "state": "0x01",
+      "outputs": "0x00",
+      "newState": "0x01"
+    },
+    {
+      "values": [
+        0,
+        375038833,
+        375038742,
+        257288709,
+        1
+      ],
+      "inputs": "0xe246b52c2c46b52c0ad4ab1e02",
+      "state": "0x00",
+      "outputs": "0x00",
+      "newState": "0x00"
+    },
+    {
+      "values": [
+        1,
+        706847229,
+        3397425560,
+        1,
+        1
+      ],
+      "inputs": "0xfb434354303301950300000002",
+      "state": "0x00",
+      "outputs": "0x00",
+      "newState": "0x00"
+    },
+    {
+      "values": [
+        0,
+        2163084154,
+        1994502530,
+        0,
+        1
+      ],
+      "inputs": "0xf416dc010563c3ed0000000002",
+      "state": "0x01",
+      "outputs": "0x00",
+      "newState": "0x01"
+    },
+    {
+      "values": [
+        1,
+        222261993,
+        222261449,
+        222261067,
+        0
+      ],
+      "inputs": "0xd3e57e1a92e17e1a96de7e1a00",
+      "state": "0x01",
+      "outputs": "0x00",
+      "newState": "0x01"
+    },
+    {
+      "values": [
+        0,
+        4294967295,
+        1848499210,
+        1848499209,
+        0
+      ],
+      "inputs": "0xfeffffff15b85bdc12b85bdc00",
+      "state": "0x00",
+      "outputs": "0x00",
+      "newState": "0x00"
+    },
+    {
+      "values": [
+        1,
+        1154985155,
+        0,
+        2252184407,
+        0
+      ],
+      "inputs": "0x8759af8900000000ae367b0c01",
+      "state": "0x00",
+      "outputs": "0x01",
+      "newState": "0x01"
+    },
+    {
+      "values": [
+        0,
+        292206804,
+        292205575,
+        292205552,
+        1
+      ],
+      "inputs": "0xa871d5220e68d522e067d52202",
+      "state": "0x00",
+      "outputs": "0x00",
+      "newState": "0x00"
+    },
+    {
+      "values": [
+        1,
+        853353851,
+        853354501,
+        853353851,
+        0
+      ],
+      "inputs": "0xf74aba650a50ba65f64aba6500",
+      "state": "0x01",
+      "outputs": "0x00",
+      "newState": "0x01"
+    },
+    {
+      "values": [
+        1,
+        1505807134,
+        33795166,
+        33796098,
+        0
+      ],
+      "inputs": "0x3d9681b3bc5807040460070400",
+      "state": "0x00",
+      "outputs": "0x00",
+      "newState": "0x00"
+    },
+    {
+      "values": [
+        1,
+        231018480,
+        1,
+        231017782,
+        1
+      ],
+      "inputs": "0xe11f8a1b020000006c1a8a1b02",
+      "state": "0x00",
+      "outputs": "0x00",
+      "newState": "0x00"
+    },
+    {
+      "values": [
+        1,
+        1264927912,
+        4108963796,
+        1243043913,
+        0
+      ],
+      "inputs": "0x5189ca96a89fd3e993b02e9400",
+      "state": "0x01",
+      "outputs": "0x00",
+      "newState": "0x01"
+    },
+    {
+      "values": [
+        1,
+        1327441430,
+        1327442415,
+        4294967295,
+        0
+      ],
+      "inputs": "0x2d4c3e9ede533e9efeffffff01",
+      "state": "0x01",
+      "outputs": "0x00",
+      "newState": "0x01"
+    },
+    {
+      "values": [
+        0,
+        4294967295,
+        156507711,
+        156507051,
+        1
+      ],
+      "inputs": "0xfeffffff7f3ca8125637a81202",
+      "state": "0x00",
+      "outputs": "0x00",
+      "newState": "0x00"
+    },
+    {
+      "values": [
+        0,
+        0,
+        1568232752,
+        2383350860,
+        1
+      ],
+      "inputs": "0x0000000060aaf2ba98181e1c03",
+      "state": "0x01",
+      "outputs": "0x00",
+      "newState": "0x01"
+    },
+    {
+      "values": [
+        1,
+        1750411824,
+        1750410908,
+        1750411611,
+        0
+      ],
+      "inputs": "0x6154aad0384daad0b652aad000",
+      "state": "0x00",
+      "outputs": "0x00",
+      "newState": "0x00"
+    },
+    {
+      "values": [
+        1,
+        1772466598,
+        1772466598,
+        1772465794,
+        1
+      ],
+      "inputs": "0x4d634bd34c634bd3045d4bd302",
+      "state": "0x00",
+      "outputs": "0x00",
+      "newState": "0x00"
+    },
+    {
+      "values": [
+        1,
+        0,
+        1888155131,
+        1888155131,
+        0
+      ],
+      "inputs": "0x01000000f6eb15e1f6eb15e100",
+      "state": "0x01",
+      "outputs": "0x00",
+      "newState": "0x01"
+    },
+    {
+      "values": [
+        1,
+        844291334,
+        844290154,
+        0,
+        0
+      ],
+      "inputs": "0x0dbaa564d4b0a5640000000000",
+      "state": "0x01",
+      "outputs": "0x00",
+      "newState": "0x01"
+    }
+  ]
+}

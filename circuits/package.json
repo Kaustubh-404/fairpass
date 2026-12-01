@@ -1,0 +1,12 @@
+{
+  "name": "@fairpass/circuits",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/*.test.ts",
+    "build": "node scripts/build.ts"
+  },
+  "dependencies": {
+    "@noble/hashes": "^1.8.0"
+  }
+}
