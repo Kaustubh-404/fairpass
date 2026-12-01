@@ -1,6 +1,6 @@
 # FairPass
 
-**Tickets with rules nobody can change.** No scalpers, guaranteed refunds, 1% fees.
+**Tickets with rules nobody can change.** No scalpers. Refunds if it's cancelled or moved. Zero booking fees.
 
 FairPass is an event-ticketing app on X Layer. When an organizer creates an event, its rules are locked: the resale price cap, when refunds happen, when the organizer gets paid, and how the door works. Every one of those decisions is made by a public **TapeOut rule chip**: a logic circuit taped out on X Layer that anyone can read and test, and that nobody (not the organizer, not FairPass) can edit.
 
@@ -38,7 +38,7 @@ What that means for people:
 
 - **Resale is capped** at a markup the organizer locked in (face value only, +6.25%, +12.5%, +25%, +50% or +100%, or no resale). A scalper listing above the cap is refused by the Resale chip. Tickets can't leave FairPass through outside marketplaces: transfers and approvals are disabled except through the chip-checked paths.
 - **Money waits in escrow** until the event is over plus a hold period. The organizer is paid in full only if enough holders actually got in (an attendance floor the organizer picked, e.g. 50%). If not, the organizer is paid only for tickets that were used and everyone else can refund. A cancelled event refunds everyone in full, and a postponement beyond the organizer's own threshold opens refunds until the new date.
-- **Each ticket opens the door once.** A door scan needs a fresh pass the holder signs at the door (valid 15 minutes, signed by the holder's own key), so nobody can use a ticket they don't hold and a copied QR is useless minutes later.
+- **Each ticket opens the door once.** A door scan needs a fresh pass the holder signs at the door (the app makes it valid for 10 minutes and the contract refuses anything over 15; it must be signed by the holder's own key), so nobody can use a ticket they don't hold and a copied QR is useless minutes later.
 - **Test the rules before you buy.** Every rule can be evaluated for free from the event page ("would a resale at 60 USDT be allowed?"), because TapeOut circuit evaluation is a free read.
 - **No gas needed.** Buyers pay with USDT0, USDG or USDC using an EIP-3009 signature; a relayer submits the transaction and pays the (tiny) gas. The signature is bound to the exact purchase, so the relayer cannot redirect it.
 

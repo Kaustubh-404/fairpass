@@ -6,7 +6,7 @@
 FairPass: tickets with rules nobody can change
 
 ## One-liner
-No scalpers, guaranteed refunds, 1% fees: event-ticket rules locked into TapeOut chips on X Layer that even the organizer can't change.
+No scalpers. Refunds if it's cancelled or moved. Zero booking fees. Event-ticket rules locked into TapeOut chips on X Layer that even the organizer can't change.
 
 ## Product
 FairPass is a ticketing app for concerts, meetups, workshops and online events. When an organizer creates an event, its rules are locked into four public TapeOut rule chips:
@@ -56,12 +56,12 @@ FairPass was built from scratch during the event (repository history from 2026-1
 
 | Time | Show | Say |
 |---|---|---|
-| 0:00–0:15 | Event page; type 60 into "Test the rules" → red "Blocked by the Resale chip" | "This is a 20-dollar ticket. A scalper wants 60. The rule chip says no, and nobody can change that rule, not even the organizer." |
+| 0:00–0:15 | Landing on a phone; type 60 into the live demo → "Too high · max 22.50, checked by Resale chip #17" | "This is a 20-dollar ticket. A scalper wants 60. The rule chip says no, and nobody can change that rule, not even the organizer." |
 | 0:15–0:35 | Headlines: scalping, refund policy rewrites, fees | "Scalpers, refunds that change after you pay, 20–30% fees. All of it happens because whoever runs the platform controls the rules." |
-| 0:35–1:05 | Organizer creates an event; Review screen "These rules lock forever"; chips listed with circuit IDs | "An organizer picks the rules once: resale cap, refunds, payout. FairPass locks them into four TapeOut chips on X Layer." |
-| 1:05–1:35 | Buyer pays with USDT0, wallet shows a signature only, ticket appears with onchain art | "Buying needs no gas: you sign, a relayer submits, and the signature can only buy this exact ticket." |
+| 0:35–1:05 | Organizer creates an event; Review screen with the rules, "These rules lock forever", and the 1% fee and net payout | "An organizer picks the rules once: resale cap, refunds, payout. FairPass locks them into four TapeOut chips on X Layer." |
+| 1:05–1:35 | Buyer taps "Get tickets", sees "Your wallet will ask you to approve paying 20.00 USDT0", signs only, ticket appears with onchain art | "Buying needs no gas: you sign, a relayer submits, and the signature can only buy this exact ticket." |
 | 1:35–1:55 | Resale at a fair price succeeds; scalper price refused | "Resale is allowed, but only within the cap. The organizer earns a royalty on every resale." |
-| 1:55–2:15 | Phone scanner: green ADMITTED, scan again → red ALREADY USED | "At the door, the Door chip's latch marks the ticket used forever." |
-| 2:15–2:35 | Escrow: payout locked until after the show; cancelled event → refund | "Money waits until the show happens and enough people got in. Cancel, and everyone is refunded automatically." |
-| 2:35–2:50 | Stats page with real numbers; Verify page with matching hashes | "Real events this week: ‹N› tickets, ‹N› buyers. Every chip is pinned and re-checked on every use." |
-| 2:50–3:00 | Logo + links | "FairPass: tickets with rules nobody can change. Built on TapeOut and X Layer." |
+| 1:55–2:15 | Holder taps "Show door pass"; full-screen phone scanner: green ADMITTED, scan again → red REFUSED (already used); the ticket becomes a green "Admitted" keepsake | "At the door, the Door chip's latch marks the ticket used forever." |
+| 2:15–2:35 | Organizer page: "Pays out in N days"; a cancelled event → holder's ticket shows "Refund open" → refund with confirmation | "Money waits until the show happens and enough people got in. Cancel, and everyone is refunded automatically." |
+| 2:35–2:50 | Stats page with real numbers; Verify page: all four chips "match" their pinned fingerprints | "Real events this week: ‹N› tickets, ‹N› buyers. Every chip is pinned and re-checked on every use." |
+| 2:50–3:00 | Logo + links | "FairPass: no scalpers, refunds if it's cancelled or moved, zero booking fees. Rules nobody can change, built on TapeOut and X Layer." |
