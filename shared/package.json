@@ -1,0 +1,7 @@
+{
+  "name": "@fairpass/shared",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "dependencies": { "viem": "^2.38.0" }
+}
