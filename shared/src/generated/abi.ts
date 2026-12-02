@@ -809,6 +809,132 @@ export const FairPassAbi = [
   },
   {
     "type": "function",
+    "name": "createSlots",
+    "inputs": [
+      {
+        "name": "p",
+        "type": "tuple",
+        "internalType": "struct FairPass.EventParams",
+        "components": [
+          {
+            "name": "token",
+            "type": "address",
+            "internalType": "address"
+          },
+          {
+            "name": "price",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "capacity",
+            "type": "uint32",
+            "internalType": "uint32"
+          },
+          {
+            "name": "walletLimit",
+            "type": "uint8",
+            "internalType": "uint8"
+          },
+          {
+            "name": "saleStart",
+            "type": "uint32",
+            "internalType": "uint32"
+          },
+          {
+            "name": "saleEnd",
+            "type": "uint32",
+            "internalType": "uint32"
+          },
+          {
+            "name": "doorsOpen",
+            "type": "uint32",
+            "internalType": "uint32"
+          },
+          {
+            "name": "start",
+            "type": "uint32",
+            "internalType": "uint32"
+          },
+          {
+            "name": "end",
+            "type": "uint32",
+            "internalType": "uint32"
+          },
+          {
+            "name": "capCode",
+            "type": "uint8",
+            "internalType": "uint8"
+          },
+          {
+            "name": "giftsAllowed",
+            "type": "bool",
+            "internalType": "bool"
+          },
+          {
+            "name": "resaleCutoff",
+            "type": "uint32",
+            "internalType": "uint32"
+          },
+          {
+            "name": "royaltyBps",
+            "type": "uint16",
+            "internalType": "uint16"
+          },
+          {
+            "name": "holdSecs",
+            "type": "uint24",
+            "internalType": "uint24"
+          },
+          {
+            "name": "attendCode",
+            "type": "uint8",
+            "internalType": "uint8"
+          },
+          {
+            "name": "thresholdDays",
+            "type": "uint16",
+            "internalType": "uint16"
+          },
+          {
+            "name": "voluntaryDeadline",
+            "type": "uint32",
+            "internalType": "uint32"
+          },
+          {
+            "name": "selfCheckIn",
+            "type": "bool",
+            "internalType": "bool"
+          }
+        ]
+      },
+      {
+        "name": "offsets",
+        "type": "uint32[]",
+        "internalType": "uint32[]"
+      },
+      {
+        "name": "title",
+        "type": "string",
+        "internalType": "string"
+      },
+      {
+        "name": "metadata",
+        "type": "string",
+        "internalType": "string"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "firstId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
     "name": "eip712Domain",
     "inputs": [],
     "outputs": [

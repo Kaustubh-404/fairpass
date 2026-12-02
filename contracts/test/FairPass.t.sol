@@ -458,6 +458,127 @@ contract FairPassTest is Base {
         assertFalse(fp.previewRefund(t));
     }
 
+    // ================================================================== venue slots
+
+    function _slot(uint32 start) internal view returns (FairPass.EventParams memory p) {
+        // A restaurant table: 5.00 deposit, one booking per wallet, free cancellation until 24h
+        // before, arrive within 15 minutes, no resale, deposit kept for a no-show.
+        p.token = address(usd);
+        p.price = 5e6;
+        p.capacity = 6;
+        p.walletLimit = 1;
+        p.saleStart = T0;
+        p.start = start;
+        p.saleEnd = start - 15 minutes;
+        p.doorsOpen = start - 30 minutes;
+        p.end = start + 15 minutes;
+        p.capCode = 0;
+        p.giftsAllowed = true;
+        p.holdSecs = 1 hours;
+        p.attendCode = 0;
+        p.voluntaryDeadline = start - 24 hours;
+    }
+
+    function test_createSlots_shiftsEveryDate() public {
+        FairPass.EventParams memory p = _slot(T0 + 3 days);
+        uint32[] memory offs = new uint32[](3);
+        offs[1] = 1 hours;
+        offs[2] = 1 days;
+        vm.prank(organizer);
+        uint256 first = fp.createSlots(p, offs, "Table for 2", '{"kind":"dining"}');
+        assertEq(first, 1);
+        assertEq(fp.eventCount(), 3);
+        assertEq(fp.eventsOf(organizer).length, 3);
+        for (uint256 i; i < 3; ++i) {
+            (FairPass.Rules memory r, FairPass.Schedule memory s,, string memory title,) = fp.getEvent(first + i);
+            assertEq(r.organizer, organizer);
+            assertEq(r.capacity, 6);
+            assertEq(r.voluntaryDeadline, p.voluntaryDeadline + offs[i]);
+            assertEq(s.start, p.start + offs[i]);
+            assertEq(s.end, p.end + offs[i]);
+            assertEq(s.doorsOpen, p.doorsOpen + offs[i]);
+            assertEq(s.saleEnd, p.saleEnd + offs[i]);
+            assertEq(s.saleStart, p.saleStart); // every slot goes on sale at once
+            assertEq(s.originalStart, p.start + offs[i]);
+            assertEq(title, "Table for 2");
+        }
+    }
+
+    function test_createSlots_validatesEverySlotAtomically() public {
+        FairPass.EventParams memory p = _slot(T0 + 3 days);
+        uint32[] memory none = new uint32[](0);
+        vm.prank(organizer);
+        vm.expectRevert(abi.encodeWithSelector(FairPass.BadParams.selector, uint8(26)));
+        fp.createSlots(p, none, "x", "");
+
+        uint32[] memory many = new uint32[](49);
+        for (uint32 i; i < 49; ++i) many[i] = i * 1 hours;
+        vm.prank(organizer);
+        vm.expectRevert(abi.encodeWithSelector(FairPass.BadParams.selector, uint8(26)));
+        fp.createSlots(p, many, "x", "");
+
+        // offsets must not go backwards
+        uint32[] memory back = new uint32[](2);
+        back[0] = 1 hours;
+        vm.prank(organizer);
+        vm.expectRevert();
+        fp.createSlots(p, back, "x", "");
+
+        // the second slot ends past MAX_TIME, so nothing is created, not even the valid first slot
+        uint32[] memory far = new uint32[](2);
+        far[1] = uint32(4e9) - p.end + 1;
+        vm.prank(organizer);
+        vm.expectRevert(abi.encodeWithSelector(FairPass.BadParams.selector, uint8(12)));
+        fp.createSlots(p, far, "x", "");
+        assertEq(fp.eventCount(), 0);
+    }
+
+    function test_diningSlot_depositRules() public {
+        uint32 start = T0 + 3 days;
+        uint32[] memory offs = new uint32[](1);
+        vm.prank(organizer);
+        uint256 id = fp.createSlots(_slot(start), offs, "Table for 2", "");
+        vm.prank(organizer);
+        fp.setStaff(id, staff, true);
+
+        uint256 a = _buy(alice, id, 1);
+        uint256 b = _buy(bob, id, 1);
+        vm.prank(alice);
+        vm.expectRevert(_rejected(SALE)); // one booking per wallet
+        fp.buy(id, 1);
+
+        // free cancellation until 24h before; after that the deposit stays
+        assertTrue(fp.previewRefund(a));
+        vm.warp(start - 24 hours + 1);
+        assertFalse(fp.previewRefund(a));
+
+        // alice arrives within the window; bob never comes, and too late is too late
+        _checkInAt(a, alicePk, start + 5 minutes);
+        vm.warp(start + 15 minutes + 1);
+        assertFalse(fp.previewDoor(b));
+
+        // the restaurant is paid both deposits (minus the 1% fee) after the short hold
+        vm.warp(start + 15 minutes + 1 hours);
+        fp.releasePayout(id, address(0));
+        assertEq(usd.balanceOf(organizer), 10e6 - 10e6 / 100);
+    }
+
+    function test_diningSlot_restaurantCancelRefundsDeposit() public {
+        uint32 start = T0 + 3 days;
+        uint32[] memory offs = new uint32[](1);
+        vm.prank(organizer);
+        uint256 id = fp.createSlots(_slot(start), offs, "Table for 2", "");
+        uint256 a = _buy(alice, id, 1);
+        vm.warp(start - 1 hours);
+        assertFalse(fp.previewRefund(a));
+        vm.prank(organizer);
+        fp.cancel(id);
+        uint256 before = usd.balanceOf(alice);
+        vm.prank(alice);
+        fp.refund(a);
+        assertEq(usd.balanceOf(alice) - before, 5e6);
+    }
+
     // ================================================================== payout
 
     function test_payout_fullWhenEnoughPeopleAttend() public {

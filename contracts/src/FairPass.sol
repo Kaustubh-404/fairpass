@@ -34,6 +34,7 @@ contract FairPass is EIP712, Nonces, ReentrancyGuard, RuleChips {
     uint32 internal constant MAX_DURATION = 30 days;
     uint32 internal constant MAX_CAPACITY = 1_000_000;
     uint8 internal constant MAX_PER_TX = 20;
+    uint256 internal constant MAX_BATCH = 48;
     uint8 internal constant MAX_POSTPONES = 3;
     uint32 internal constant PASS_TTL = 15 minutes; // door passes are made at the door
     uint32 internal constant MAX_TIME = 4_000_000_000; // keeps every chip time input inside 32 bits
@@ -260,8 +261,37 @@ contract FairPass is EIP712, Nonces, ReentrancyGuard, RuleChips {
 
     // ================================================================== organizer
 
-    function createEvent(EventParams calldata p, string calldata title, string calldata metadata)
+    function createEvent(EventParams memory p, string calldata title, string calldata metadata)
         external
+        returns (uint256 eventId)
+    {
+        return _create(p, title, metadata);
+    }
+
+    /// @notice The time slots of a venue (tables, courts, screenings) in one transaction: slot i is the
+    ///         template with every date except the sale start moved later by offsets[i] seconds, so
+    ///         all slots go on sale together. Each slot is an ordinary event, validated as one.
+    function createSlots(EventParams memory p, uint32[] calldata offsets, string calldata title, string calldata metadata)
+        external
+        returns (uint256 firstId)
+    {
+        if (offsets.length == 0 || offsets.length > MAX_BATCH) revert BadParams(26);
+        firstId = eventCount + 1;
+        uint32 prev;
+        for (uint256 i; i < offsets.length; ++i) {
+            uint32 d = offsets[i] - prev;
+            prev = offsets[i];
+            p.saleEnd += d;
+            p.doorsOpen += d;
+            p.start += d;
+            p.end += d;
+            if (p.voluntaryDeadline != 0) p.voluntaryDeadline += d;
+            _create(p, title, metadata);
+        }
+    }
+
+    function _create(EventParams memory p, string calldata title, string calldata metadata)
+        private
         returns (uint256 eventId)
     {
         _validate(p, title, metadata);
@@ -296,7 +326,7 @@ contract FairPass is EIP712, Nonces, ReentrancyGuard, RuleChips {
         emit EventCreated(eventId, msg.sender, p.token, p.price, p.capacity, p.start, title);
     }
 
-    function _validate(EventParams calldata p, string calldata title, string calldata metadata) private view {
+    function _validate(EventParams memory p, string calldata title, string calldata metadata) private view {
         if (bytes(title).length == 0 || bytes(title).length > MAX_TITLE) revert BadParams(1);
         if (bytes(metadata).length > MAX_METADATA) revert BadParams(2);
         if (p.token == address(0)) {

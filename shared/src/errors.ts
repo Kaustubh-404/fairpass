@@ -30,6 +30,7 @@ export const BAD_PARAMS: Record<number, string> = {
   23: 'Missing ticket art.',
   24: 'Token must have 6 decimals.',
   25: 'The postponement refund threshold can be at most 365 days.',
+  26: 'Create between 1 and 48 time slots at a time.',
 };
 
 const SIMPLE: Record<string, string> = {
