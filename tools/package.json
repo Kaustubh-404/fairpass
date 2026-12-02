@@ -3,11 +3,15 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "deweb": "node src/deweb-publish.ts"
+    "deweb": "node src/deweb-publish.ts",
+    "seed:venues": "node src/seed-venues.ts"
   },
   "dependencies": {
     "@fairpass/shared": "workspace:*",
     "viem": "^2.38.0"
   },
-  "devDependencies": { "@types/node": "^24.0.0", "typescript": "^5.9.0" }
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^5.9.0"
+  }
 }

@@ -8,9 +8,10 @@
     "test:chips": "pnpm --filter @fairpass/circuits test",
     "test:contracts": "cd contracts && forge test",
     "test:fork": "cd contracts && FORK=1 forge test --match-contract ForkTest -vv",
-    "test": "pnpm test:chips && pnpm test:contracts && pnpm --filter relayer test",
-    "test:e2e": "cd relayer && E2E=1 node --test test/e2e.test.ts",
-    "deweb": "node tools/src/deweb-publish.ts"
+    "test": "pnpm test:chips && pnpm test:contracts && pnpm --filter relayer test && pnpm --filter @fairpass/agent test",
+    "test:e2e": "cd relayer && E2E=1 node --test test/e2e.test.ts test/venues.e2e.test.ts",
+    "deweb": "node tools/src/deweb-publish.ts",
+    "seed:venues": "pnpm --filter @fairpass/tools seed:venues"
   },
   "packageManager": "pnpm@10.18.2"
 }
