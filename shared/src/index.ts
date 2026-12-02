@@ -7,3 +7,5 @@ export * from './api.ts';
 export { FairPassAbi, FairPassTicketsAbi } from './generated/abi.ts';
 export { chips } from './generated/chips.ts';
 export * from './tapeout.ts';
+export * from './venues.ts';
+export * from './meta.ts';

@@ -11,7 +11,8 @@ export interface AuthJson {
 }
 
 export interface RelayRequests {
-  buy: { eventId: string; qty: number; buyer: Address; salt: Hex; auth: AuthJson };
+  /** `seats`: screenings only, the seat labels picked on the map (one per ticket). */
+  buy: { eventId: string; qty: number; buyer: Address; salt: Hex; auth: AuthJson; seats?: string[] };
   claim: { eventId: string; qty: number; buyer: Address; deadline: string; sig: Hex };
   resale: { ticketId: string; buyer: Address; price: string; salt: Hex; auth: AuthJson };
   list: { ticketId: string; price: string; deadline: string; sig: Hex };
@@ -25,6 +26,20 @@ export interface RelayRequests {
     staff?: { staff: Address; deadline: string; sig: Hex };
   };
   payout: { eventId: string };
+  /** Pay a venue's bill in stablecoins, gas-free (EIP-3009 transferWithAuthorization). */
+  pay: { token: Address; from: Address; to: Address; value: string; ref: string; venue?: string; salt: Hex; auth: AuthJson };
+}
+
+/** A bill payment the relayer submitted. Splitpay shares one `ref` across several payers. */
+export interface BillRecord {
+  ref: string;
+  venue?: string;
+  to: Address;
+  from: Address;
+  token: Address;
+  value: string;
+  txHash: Hex;
+  at: number;
 }
 
 export type RelayAction = keyof RelayRequests;
@@ -78,7 +93,19 @@ export function createRelayClient(baseUrl: string) {
   return {
     relay: call,
     health: async (): Promise<HealthResponse> => (await fetch(`${base}/health`)).json(),
+    bills: async (q: { to?: Address; ref?: string }): Promise<BillRecord[]> => {
+      const u = new URLSearchParams();
+      if (q.to) u.set('to', q.to);
+      if (q.ref) u.set('ref', q.ref);
+      const r = (await (await fetch(`${base}/bills?${u}`)).json()) as { ok: boolean; bills?: BillRecord[] };
+      return r.bills ?? [];
+    },
     stats: async (): Promise<StatsResponse> => (await fetch(`${base}/stats`)).json(),
+    /** Screenings: seats already taken, and the seat of each ticket. */
+    seats: async (eventId: bigint): Promise<{ taken: string[]; byTicket: Record<string, string> }> => {
+      const r = (await (await fetch(`${base}/seats?eventId=${eventId}`)).json()) as { ok: boolean; taken?: string[]; byTicket?: Record<string, string> };
+      return { taken: r.taken ?? [], byTicket: r.byTicket ?? {} };
+    },
     /** Testnet only: test dollars (and a little test OKB for organizers) for an address. */
     faucet: async (address: Address): Promise<FaucetResponse> =>
       (

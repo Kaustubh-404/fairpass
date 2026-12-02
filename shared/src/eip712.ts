@@ -87,6 +87,35 @@ export function resaleNonce(fairpass: Address, ticketId: bigint, price: bigint, 
   );
 }
 
+export const TRANSFER_WITH_AUTHORIZATION_TYPES = {
+  TransferWithAuthorization: [
+    { name: 'from', type: 'address' },
+    { name: 'to', type: 'address' },
+    { name: 'value', type: 'uint256' },
+    { name: 'validAfter', type: 'uint256' },
+    { name: 'validBefore', type: 'uint256' },
+    { name: 'nonce', type: 'bytes32' },
+  ],
+} as const;
+
+const BILL_TAG = keccak256(toHex('FairPass.bill'));
+
+/**
+ * The EIP-3009 nonce of a bill payment. It binds the payment to its bill reference, so whoever
+ * submits the signed transfer cannot file it under another bill.
+ */
+export function billNonce(token: Address, to: Address, value: bigint, from: Address, ref: string, salt: Hex, chainId = cid()): Hex {
+  return keccak256(
+    encodeAbiParameters(
+      [{ type: 'bytes32' }, { type: 'uint256' }, { type: 'address' }, { type: 'address' }, { type: 'uint256' }, { type: 'address' }, { type: 'bytes32' }, { type: 'bytes32' }],
+      [BILL_TAG, BigInt(chainId), token, to, value, from, keccak256(toHex(ref)), salt],
+    ),
+  );
+}
+
+/** A bill reference: 6–40 lowercase letters, digits and dashes. */
+export const BILL_REF = /^[a-z0-9-]{6,40}$/;
+
 export function randomSalt(): Hex {
   const b = new Uint8Array(32);
   crypto.getRandomValues(b);
