@@ -64,3 +64,10 @@ An adversarial review with proof-of-concept tests (`contracts/test/Audit.t.sol`,
 - **Contracts:** 31 behavior tests, 12 security-review regressions and 2 stateful invariants (48 total) (sale window, limits, gasless purchase redirection, resale cap and money split, rule-bound transfers, door once-only, staff/self check-in, cancellation, postponement threshold, change-of-mind window, full/partial payout, tamper detection, treasury) plus fuzzing of the resale cap.
 - **Fork:** the full lifecycle on a live X Layer fork against the real TapeOut factory and processors and real USDT0 EIP-3009, for both a dedicated processor and the shared processor #409.
 - **End to end:** the relayer over HTTP with zero-OKB buyers (buy, scalper listing refused, list, resale, gift, refund, door scan twice, payout refused, stats).
+
+## Venue slots, bills and seats (added 2 Dec 2026)
+
+- **`createSlots`** runs every slot through the same `_validate` as `createEvent`, so a batch can't create a slot that a single `createEvent` would refuse; offsets must be ascending (checked arithmetic reverts otherwise) and one bad slot reverts the whole batch. At most 48 slots per call. Contract size after the change: 24,378 bytes (198 under EIP-170).
+- **Bill payments** (`/relay/pay`) are the payer's own EIP-3009 `transferWithAuthorization`, so the relayer can't change the amount or recipient. The nonce binds the bill reference, so a captured payment can't be filed under another bill. To keep the relayer from being a free general-purpose transfer service, it only relays accepted stablecoins, only to an address that has FairPass events, and only up to `MAX_BILL_UNITS` (default 2,000), within the same per-IP, per-payer and daily gas limits as every other action.
+- **Seat map**: seat labels are the relayer's record (re-checked inside the serial send queue; a seat whose ticket was burned frees up). A relayer operator could misreport seats, but can't touch the tickets, the money or the rules. Moving seats on chain is future work.
+- **Deposit off the bill** is shown to guests as the restaurant's promise, not as a chip rule.

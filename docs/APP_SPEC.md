@@ -49,6 +49,12 @@ Event metadata JSON (≤ 4096 bytes, organizer-editable): `{ "description": stri
 10. `#/help`: "How FairPass works" (what USDT0 is, what the wallet will ask, refunds, selling, rule chips), linked from the footer, the testnet banner and the onboarding block.
 11. Public lists (landing, events, market) hide events whose title starts with "[test]"; `?test=1` on Events and Market shows them.
 12. `#/stats`: public numbers from `GET /stats` (distinct buyers, tickets, check-ins, resales, refunds, volume).
+13. `#/dining` and `#/play`: restaurants and courts (grouped from their slots), city picker, search, "tables/courts free" filter. Cards show the next open time on the stub.
+14. `#/v/:organizer/:placeId[?slot=id]`: a venue. Day chips, time buttons (left per slot; disabled when full, closed or cancelled), the locked rules for the chosen time (`describeSlot`), and the shared buy panel ("Book this table"). Restaurants link to Pay the bill.
+15. `#/movies` and `#/movies/:filmId[?show=id]`: films now showing (sample films carry a "Sample" tag and a note), shows by day and cinema, a seat map (seats taken come from the relayer), and the buy panel with the picked seats. Ticket pages show the seat.
+16. `#/pay/:organizer/:placeId` and `#/split/:organizer/:placeId/:ref?total=&n=`: pay a restaurant bill gas-free (deposit taken off when the restaurant promised it), or split it; the split page shows each share paid and lets every friend pay theirs.
+17. `#/list/:kind`: list a restaurant, court or screening: venue (and film) details, days and times, capacity, price or deposit, cut-off; the review shows the guest-facing rules and the number of transactions (up to 24 slots each).
+18. Links to a slot's `#/e/:id` redirect to its venue or film page. `#/events` lists plain events only; `#/org` groups slots under "Your venues" (bookings, today's times with a scanner each, release all ready payouts, bills received).
 
 ## Relayer API (base `VITE_RELAYER_URL`)
 

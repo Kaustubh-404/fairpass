@@ -13,6 +13,15 @@
 `Schedule`: sale window, doors, start, end, original start (only `postpone` moves it, and only later).
 `Status`: sold (outstanding), checked in, refunded, delay days, postponements, cancelled, paid out, partial paid, refund window end, escrow, used value.
 
+### Venue slots (dining, play, movies)
+
+A bookable time slot is an ordinary event. `createSlots(template, offsets[], title, metadata)` creates up to 48 at once: slot *i* is the template with every date except the sale start moved by `offsets[i]` (ascending), so all slots go on sale together, and each slot runs through the same `_validate` as `createEvent`; one bad slot reverts the batch. The metadata says what the slot is (`kind`: `dining` | `play` | `movie`, a `place` with the venue's id, name and area, and a `film` for screenings), and the app groups slots by organizer + place id.
+
+Presets (`shared/src/venues.ts`) map each kind onto the existing rules, so no chip changes:
+- **Dining**: price = deposit, wallet limit 1, no resale (gifts allowed), change-of-mind deadline = start − cut-off, doors = start − 30 min, end = start + arrival window, attendance code 0 (a no-show's deposit is the restaurant's), hold 1 hour.
+- **Play**: price = slot, resale at face value only, cancel until the cut-off, doors = start − 15 min, end = start + slot length.
+- **Movie**: price per seat, wallet limit 10, resale at face value until 30 min before, cancel until the cut-off.
+
 ### Chip inputs (bit widths, LSB-first in this order)
 
 - **Sale (185 bits → allow):** now 32, saleStart 32, saleEnd 32, sold 32, capacity 32, qty 8, walletBought 8, walletLimit 8, cancelled 1.
@@ -32,5 +41,8 @@ Exact rule semantics live in `circuits/src/chips/*.ts` (gate-level builders next
 ## Off-chain pieces
 
 - **Relayer** (`relayer/`): validates, simulates, sends; indexes logs in 100-block windows (public RPC limit) for `/stats`.
+  - **Bills** (`POST /relay/pay`, `GET /bills`): gasless EIP-3009 `transferWithAuthorization` straight to a venue's wallet. Only accepted stablecoins, only to an address that has FairPass events, up to `MAX_BILL_UNITS`. The nonce is `keccak(FairPass.bill, chainId, token, to, value, from, keccak(ref), salt)`, so a submitted payment can't be filed under another bill. Splitpay is several payments sharing one `ref`.
+  - **Seats** (`buy` with `seats[]`, `GET /seats`): screening seat picks travel inside the buyer's signed purchase request, are re-checked inside the send queue, and are recorded against the minted ticket ids. A seat whose ticket was refunded (burned) frees up. The seat map is the relayer's record, not chain state.
+- **Agent connector** (`agent/`): an MCP server (Streamable HTTP and stdio) over the same reads: search, venues, rules in words, chip previews, booking links, and `prepare_purchase`/`submit_purchase` for agents with their own wallet.
 - **App** (`app/`): reads the chain directly; gasless writes through the relayer; direct-wallet fallback; DeWEB build without the relayer.
 - **DeWEB publisher** (`tools/`): uploads the app to TapeOut's SiteRegistry under a circuit container.

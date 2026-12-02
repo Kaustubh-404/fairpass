@@ -2,7 +2,7 @@
 
 **Tickets with rules nobody can change.** No scalpers. Refunds if it's cancelled or moved. Zero booking fees.
 
-FairPass is an event-ticketing app on X Layer. When an organizer creates an event, its rules are locked: the resale price cap, when refunds happen, when the organizer gets paid, and how the door works. Every one of those decisions is made by a public **TapeOut rule chip**: a logic circuit taped out on X Layer that anyone can read and test, and that nobody (not the organizer, not FairPass) can edit.
+FairPass is a going-out app on X Layer: **event tickets, restaurant tables, sports courts and cinema seats**. Whatever you book, its rules are locked when it goes on sale: the resale price cap, when refunds happen, when the venue or organizer gets paid, and how entry works. Every one of those decisions is made by a public **TapeOut rule chip**: a logic circuit taped out on X Layer that anyone can read and test, and that nobody (not the organizer, not the restaurant, not FairPass) can edit.
 
 Built for **X Layer TapeOut Accelerate** (Build X Series, 2026).
 
@@ -43,6 +43,25 @@ What that means for people:
 - **No gas needed.** Buyers pay with USDT0, USDG or USDC using an EIP-3009 signature; a relayer submits the transaction and pays the (tiny) gas. The signature is bound to the exact purchase, so the relayer cannot redirect it.
 
 FairPass earns **1% of what organizers are paid** (only for events that happened) and **1% of each resale**.
+
+## Going out: dining, play and movies
+
+The same four chips run every bookable time slot. A venue lists its times in one transaction (`createSlots`: up to 48 slots, each an ordinary event validated on its own), and each kind gets a preset of locked rules:
+
+| | What you pay | Locked rules (chip) |
+|---|---|---|
+| **Dining** (`#/dining`) | A small deposit holds a table | One table per wallet per time (Sale) · free cancellation until the venue's cut-off, then the deposit stays (Escrow) · arrive in the window or the deposit goes to the restaurant (Door) · pass it to a friend, never sell it (Resale) |
+| **Play** (`#/play`) | The court or turf slot | Free cancellation until the cut-off, full refund if the venue cancels for rain (Escrow) · check in during the slot (Door) · hand it on at cost, never more (Resale) |
+| **Movies** (`#/movies`) | One ticket per seat | Pick seats on a seat map · resale only at face value until 30 minutes before (Resale) · cancel until the cut-off (Escrow) · one entry per ticket (Door) |
+
+Around the bookings:
+
+- **Pay the bill and Splitpay.** At a restaurant, pay the bill from your phone, gas-free, straight to the restaurant's wallet (plain EIP-3009 stablecoin transfer, no chip and no FairPass cut). The table deposit comes off the bill when the restaurant promised so. Splitting makes a link; each friend pays their own share and everyone sees who has paid.
+- **List your venue** (`#/list/dining|play|movie`): name, times per day for up to two weeks, price or deposit, cut-off. The review shows the exact rules guests will get before anything goes on chain.
+- **Venue dashboard**: bookings, today's times with a door scanner each, one button to release every ready payout, and bills received.
+- **AI agents** (`agent/`): an MCP server lets ChatGPT, Claude or any MCP client search events, tables, courts and films, read the locked rules, ask the chips "would this be allowed?", and hand the human a booking link. An agent with its own wallet can buy through the relayer, and the chips' per-wallet limits apply to it like to anyone. See [`agent/README.md`](agent/README.md).
+
+On testnet the cinema shows **sample films** (made-up titles, labelled "Sample" everywhere) next to a demo restaurant and demo courts, so the flows can be tried end to end; the tickets, seats and rules are real.
 
 ## How FairPass uses TapeOut
 
@@ -90,7 +109,8 @@ More detail: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) · security model: [
 | `circuits/` | Chip generator (TypeScript): netlist builder, arithmetic, the four chips, an independent TAP-02 simulator, tests, build → `circuits/out/` |
 | `contracts/` | Foundry: `FairPass`, `RuleChips`, `FairPassTickets`, `TicketArt`; unit tests (with a Solidity TAP-02 evaluator), cross-checks against the TypeScript vectors, fork tests on real TapeOut + USDT0, deploy script |
 | `shared/` | TypeScript shared by app and relayer: ABIs, deployments, EIP-712 types, token domains, rule descriptions (EN/中文), error messages, relay API types |
-| `relayer/` | Gas relayer + stats indexer (Hono). Simulates before sending, rate limits, daily gas budget |
+| `relayer/` | Gas relayer + stats indexer (Hono). Simulates before sending, rate limits, daily gas budget; bill payments (`/relay/pay`, `/bills`) and the screening seat map (`/seats`) |
+| `agent/` | MCP server for AI assistants: search, venues, rules in words, chip checks, booking links, agent-wallet purchases |
 | `app/` | Web app (Vite + React), hash-routed so it also runs from DeWEB |
 | `tools/` | DeWEB publisher |
 | `docs/` | Architecture, security, deployment runbook, error codes, submission notes |
@@ -125,3 +145,6 @@ Mainnet deployment: [`docs/DEPLOY.md`](docs/DEPLOY.md).
 - The attendance floor deters careless no-show events but can be gamed by an organizer's own tickets (or a griefer's); only the 100% floor resists both. See [`docs/SECURITY.md`](docs/SECURITY.md), which also lists the independent review's findings and fixes.
 - The relayer is a convenience run by the FairPass team. It can't move anyone's money (every action needs the holder's signature) and users can always transact directly from their wallet.
 - Prices sit on a 0.01 grid, and caps use power-of-two fractions so the chips stay small and exact.
+- The cinema seat map is kept by the relayer for now (seats are named inside the signed purchase, so picking one costs no extra signature). The tickets and their rules are on chain; the seat labels are not yet.
+- Bill payments are plain stablecoin transfers to the venue's wallet: no chip decides them. A deposit taken off the bill is the restaurant's promise, shown as such.
+- Dining and court refunds are all-or-nothing at the cut-off (no 50% middle tier yet); that needs a chip change.

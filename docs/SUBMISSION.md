@@ -6,7 +6,7 @@
 FairPass: tickets with rules nobody can change
 
 ## One-liner
-No scalpers. Refunds if it's cancelled or moved. Zero booking fees. Event-ticket rules locked into TapeOut chips on X Layer that even the organizer can't change.
+A going-out app (events, restaurant tables, sports courts, cinema seats) whose booking rules are locked into TapeOut chips on X Layer: no scalpers, refunds if it's cancelled or moved, deposits that come back, zero booking fees.
 
 ## Product
 FairPass is a ticketing app for concerts, meetups, workshops and online events. When an organizer creates an event, its rules are locked into four public TapeOut rule chips:
@@ -18,14 +18,25 @@ FairPass is a ticketing app for concerts, meetups, workshops and online events. 
 
 Buyers pay in USDT0/USDG/USDC without needing gas (EIP-3009 + relayer). Anyone can test any rule for free on the event page before buying ("would a resale at 60 be allowed?"). The app also runs from DeWEB.
 
+The same chips run every bookable time slot, not only events:
+- **Dining**: a small deposit holds a table; free cancellation until the restaurant's cut-off; a no-show's deposit goes to the restaurant; pay or split the bill from your phone, gas-free, straight to the restaurant.
+- **Play**: courts and turfs by the hour; full refund if the venue cancels for rain; pass a slot on at cost, never more.
+- **Movies**: pick seats on a seat map; resale only at face value. (Testnet shows sample films, labelled as such.)
+- **AI agents**: an MCP connector lets assistants like ChatGPT or Claude find events, tables, courts and films, explain the locked rules and ask the chips before booking. Agents with their own wallet can buy, and the same per-wallet limits stop them from hoarding.
+
+Venues list a week of times in one transaction (`createSlots`).
+
 ## Target users and how we reach them
 - **Small and mid-size organizers** (meetups, college clubs, indie gigs, crypto communities, workshops): they lose resale revenue to scalpers and pay 10–30% platform fees. Reach: crypto and builder communities first (X Layer / TapeOut / OKX communities, hackathon Demo Days, college blockchain clubs), then local music and event communities through organizer referrals.
 - **Attendees**: anyone who has been scalped or stuck without a refund. They arrive through the organizer's event link; buying needs only a wallet signature and stablecoins, no gas.
 - Proof during the hackathon: ‹N› real events, ‹N› tickets, ‹N› distinct buyers (‹N› excluding team wallets), ‹N› door check-ins, ‹N› scalping attempts refused.
 
+- **Restaurants, courts and small cinemas**: no-shows cost them money and platforms charge them for bookings. FairPass gives them deposits that guests trust (the guest's refund terms are locked), payouts one hour after each slot, and bill payments with no cut.
+
 ## Revenue model
 - 1% of what organizers are paid, charged only when the Escrow chip releases the payout (events that happened).
 - 1% of every resale.
+- 1% of table deposits and court/screening payouts (paid only when the slot happened). Bills paid through FairPass carry no cut: they bring diners back to the app.
 - Later: paid organizer tools (branded pages, analytics, multi-tier pricing), loyalty and gift cards built on the same rule chips.
 
 ## Why users pay and keep using it
@@ -57,11 +68,12 @@ FairPass was built from scratch during the event (repository history from 2026-1
 | Time | Show | Say |
 |---|---|---|
 | 0:00–0:15 | Landing on a phone; type 60 into the live demo → "Too high · max 22.50, checked by Resale chip #17" | "This is a 20-dollar ticket. A scalper wants 60. The rule chip says no, and nobody can change that rule, not even the organizer." |
-| 0:15–0:35 | Headlines: scalping, refund policy rewrites, fees | "Scalpers, refunds that change after you pay, 20–30% fees. All of it happens because whoever runs the platform controls the rules." |
-| 0:35–1:05 | Organizer creates an event; Review screen with the rules, "These rules lock forever", and the 1% fee and net payout | "An organizer picks the rules once: resale cap, refunds, payout. FairPass locks them into four TapeOut chips on X Layer." |
-| 1:05–1:35 | Buyer taps "Get tickets", sees "Your wallet will ask you to approve paying 20.00 USDT0", signs only, ticket appears with onchain art | "Buying needs no gas: you sign, a relayer submits, and the signature can only buy this exact ticket." |
-| 1:35–1:55 | Resale at a fair price succeeds; scalper price refused | "Resale is allowed, but only within the cap. The organizer earns a royalty on every resale." |
-| 1:55–2:15 | Holder taps "Show door pass"; full-screen phone scanner: green ADMITTED, scan again → red REFUSED (already used); the ticket becomes a green "Admitted" keepsake | "At the door, the Door chip's latch marks the ticket used forever." |
-| 2:15–2:35 | Organizer page: "Pays out in N days"; a cancelled event → holder's ticket shows "Refund open" → refund with confirmation | "Money waits until the show happens and enough people got in. Cancel, and everyone is refunded automatically." |
-| 2:35–2:50 | Stats page with real numbers; Verify page: all four chips "match" their pinned fingerprints | "Real events this week: ‹N› tickets, ‹N› buyers. Every chip is pinned and re-checked on every use." |
-| 2:50–3:00 | Logo + links | "FairPass: no scalpers, refunds if it's cancelled or moved, zero booking fees. Rules nobody can change, built on TapeOut and X Layer." |
+| 0:15–0:30 | Headlines: an exclusive concert scalped then cancelled; booking fees; no-show fees | "Going out runs on rules the platform can change: scalping, refunds that vanish when a show is postponed, fees that move with demand." |
+| 0:30–0:55 | Home: "Go out" tiles (Events, Dining, Play, Movies), city picker | "FairPass is a going-out app where every booking's rules are locked into four TapeOut chips on X Layer." |
+| 0:55–1:20 | Organizer creates an event; Review "These rules lock forever", 1% fee; buyer signs, ticket appears | "Pick the rules once. Buying needs no gas: you sign, a relayer submits, and the signature can only buy this exact ticket." |
+| 1:20–1:45 | Dining: Juniper Table → pick 20:00 → locked rules (deposit, cancel until 24h before, arrive by 20:15) → book; later Pay the bill → split 2 ways → friend pays from the link | "A small deposit holds a table. Cancel in time and it comes back; don't show and it's the restaurant's. Then pay or split the bill from your phone, gas-free, straight to the restaurant." |
+| 1:45–2:05 | Movies: pick a show and seats D5, D6 → pay; another phone sees them taken | "Same chips for cinema seats: resale only at face value." |
+| 2:05–2:20 | Door scanner: green ADMITTED, scan again → red REFUSED | "At the door, the Door chip's latch marks a ticket used forever." |
+| 2:20–2:35 | Claude/ChatGPT with the FairPass MCP connector: "table for 2 tonight in Indiranagar?" → slots and rules → booking link | "AI assistants can book for you, and the chips' per-wallet limits still stop bot armies." |
+| 2:35–2:50 | Stats page with real numbers; Verify page: four chips "match" | "Real bookings this week: ‹N›. Every chip is pinned and re-checked on every use." |
+| 2:50–3:00 | Logo + links | "FairPass: going out, on rules nobody can change. Built on TapeOut and X Layer." |

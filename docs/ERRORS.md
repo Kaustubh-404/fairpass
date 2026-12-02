@@ -30,3 +30,5 @@
 | 22 | Missing treasury (constructor) |
 | 23 | Missing ticket art (constructor) |
 | 24 | Token is not 6 decimals (constructor) |
+| 25 | Postponement refund threshold over 365 days |
+| 26 | `createSlots` got no time slots or more than 48 |
