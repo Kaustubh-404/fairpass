@@ -3,6 +3,7 @@ import { cors } from 'hono/cors';
 import { bodyLimit } from 'hono/body-limit';
 import { getConnInfo } from '@hono/node-server/conninfo';
 import { formatEther, getAddress, isAddress } from 'viem';
+import { BILL_REF } from '@fairpass/shared';
 import type { Env } from './env.ts';
 import { Relayer, UserError } from './relay.ts';
 import { Indexer } from './indexer.ts';
@@ -88,6 +89,23 @@ export function createApp(env: Env, relayer: Relayer, indexer?: Indexer) {
     if (!indexer) return c.json({ ok: false, error: 'stats disabled' }, 503);
     c.header('cache-control', 'public, max-age=10');
     return c.json(indexer.stats());
+  });
+
+  app.get('/bills', (c) => {
+    const to = c.req.query('to');
+    const ref = c.req.query('ref');
+    if (to !== undefined && !isAddress(to)) return c.json({ ok: false, error: 'to must be an address' }, 400);
+    if (ref !== undefined && !BILL_REF.test(ref)) return c.json({ ok: false, error: 'bad ref' }, 400);
+    if (!to && !ref) return c.json({ ok: false, error: 'Give a venue address (to) or a bill reference (ref)' }, 400);
+    c.header('cache-control', 'no-store');
+    return c.json({ ok: true, bills: relayer.billsFor({ to: to ? getAddress(to) : undefined, ref }) });
+  });
+
+  app.get('/seats', (c) => {
+    const id = c.req.query('eventId');
+    if (!id || !/^\d{1,20}$/.test(id)) return c.json({ ok: false, error: 'eventId required' }, 400);
+    c.header('cache-control', 'no-store');
+    return c.json({ ok: true, ...relayer.seats.of(BigInt(id)) });
   });
 
   app.post('/faucet', async (c) => {

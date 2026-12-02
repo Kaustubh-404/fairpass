@@ -26,6 +26,8 @@ export interface Env {
   faucetOkbPerDayWei: bigint;
   /** Testnet faucet requests per client IP per hour. */
   faucetPerIpPerHour: number;
+  /** Largest bill the relayer will pay gas for, in token units (6 decimals). */
+  maxBillUnits: bigint;
 }
 
 export function loadEnv(): Env {
@@ -53,5 +55,6 @@ export function loadEnv(): Env {
     faucetOkbDripWei: BigInt(process.env.FAUCET_OKB_DRIP_WEI ?? 5_000_000_000_000_000n),
     faucetOkbPerDayWei: BigInt(process.env.FAUCET_OKB_PER_DAY_WEI ?? 100_000_000_000_000_000n),
     faucetPerIpPerHour: Number(process.env.FAUCET_PER_IP_PER_HOUR ?? 5),
+    maxBillUnits: BigInt(process.env.MAX_BILL_UNITS ?? 2_000_000_000n), // 2,000.00
   };
 }

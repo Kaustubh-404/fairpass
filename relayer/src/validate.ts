@@ -1,6 +1,6 @@
 // Strict request validation. Everything that reaches the chain layer is typed and bounded.
 import { getAddress, isAddress, isHex, type Address, type Hex } from 'viem';
-import type { AuthJson, RelayAction, RelayRequests } from '@fairpass/shared';
+import { BILL_REF, SEAT_RE, type AuthJson, type RelayAction, type RelayRequests } from '@fairpass/shared';
 
 export class BadRequest extends Error {}
 
@@ -67,7 +67,7 @@ function auth(v: unknown): Auth {
 const U64 = (1n << 64n) - 1n;
 
 export type Parsed =
-  | { action: 'buy'; eventId: bigint; qty: number; buyer: Address; salt: Hex; auth: Auth }
+  | { action: 'buy'; eventId: bigint; qty: number; buyer: Address; salt: Hex; auth: Auth; seats?: string[] }
   | { action: 'claim'; eventId: bigint; qty: number; buyer: Address; deadline: bigint; sig: Hex }
   | { action: 'resale'; ticketId: bigint; buyer: Address; price: bigint; salt: Hex; auth: Auth }
   | { action: 'list'; ticketId: bigint; price: bigint; deadline: bigint; sig: Hex }
@@ -81,15 +81,24 @@ export type Parsed =
       holderSig: Hex;
       staff?: { staff: Address; deadline: bigint; sig: Hex };
     }
-  | { action: 'payout'; eventId: bigint };
+  | { action: 'payout'; eventId: bigint }
+  | { action: 'pay'; token: Address; from: Address; to: Address; value: bigint; ref: string; venue?: string; salt: Hex; auth: Auth };
 
-export const ACTIONS: RelayAction[] = ['buy', 'claim', 'resale', 'list', 'cancel-listing', 'gift', 'refund', 'checkin', 'payout'];
+export const ACTIONS: RelayAction[] = ['buy', 'claim', 'resale', 'list', 'cancel-listing', 'gift', 'refund', 'checkin', 'payout', 'pay'];
 
 export function parse(action: string, body: unknown): Parsed {
   const b = obj(body, 'body') as Record<string, unknown>;
   switch (action as RelayAction) {
-    case 'buy':
-      return { action: 'buy', eventId: uint(b.eventId, 'eventId'), qty: qty(b.qty), buyer: addr(b.buyer, 'buyer'), salt: hex(b.salt, 'salt', 32), auth: auth(b.auth) };
+    case 'buy': {
+      const n = qty(b.qty);
+      let seats: string[] | undefined;
+      if (b.seats !== undefined && b.seats !== null) {
+        if (!Array.isArray(b.seats) || b.seats.length !== n || !b.seats.every((x) => typeof x === 'string' && SEAT_RE.test(x)))
+          throw new BadRequest('seats must list one seat label (like "C7") per ticket');
+        seats = b.seats as string[];
+      }
+      return { action: 'buy', eventId: uint(b.eventId, 'eventId'), qty: n, buyer: addr(b.buyer, 'buyer'), salt: hex(b.salt, 'salt', 32), auth: auth(b.auth), seats };
+    }
     case 'claim':
       return { action: 'claim', eventId: uint(b.eventId, 'eventId'), qty: qty(b.qty), buyer: addr(b.buyer, 'buyer'), deadline: uint(b.deadline, 'deadline', U64), sig: sig(b.sig, 'sig') };
     case 'resale':
@@ -112,6 +121,23 @@ export function parse(action: string, body: unknown): Parsed {
     }
     case 'payout':
       return { action: 'payout', eventId: uint(b.eventId, 'eventId') };
+    case 'pay': {
+      if (typeof b.ref !== 'string' || !BILL_REF.test(b.ref)) throw new BadRequest('ref must be 6-40 lowercase letters, digits or dashes');
+      if (b.venue !== undefined && (typeof b.venue !== 'string' || !/^[a-z0-9-]{1,40}$/.test(b.venue))) throw new BadRequest('venue must be a venue id');
+      const value = uint(b.value, 'value');
+      if (value === 0n) throw new BadRequest('value must be positive');
+      return {
+        action: 'pay',
+        token: addr(b.token, 'token'),
+        from: addr(b.from, 'from'),
+        to: addr(b.to, 'to'),
+        value,
+        ref: b.ref,
+        venue: b.venue as string | undefined,
+        salt: hex(b.salt, 'salt', 32),
+        auth: auth(b.auth),
+      };
+    }
     default:
       throw new BadRequest(`Unknown action "${action}"`);
   }
@@ -128,6 +154,8 @@ export function identity(p: Parsed): string {
       return p.staff ? p.staff.staff.toLowerCase() : `ticket:${p.ticketId}`;
     case 'payout':
       return `event:${p.eventId}`;
+    case 'pay':
+      return p.from.toLowerCase();
     default:
       return `ticket:${p.ticketId}`;
   }
