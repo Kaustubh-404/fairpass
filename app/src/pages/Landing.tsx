@@ -1,10 +1,13 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { formatAmount, maxResaleCents, parseAmount } from '@fairpass/shared';
 import { IS_TESTNET, PAY_SYMBOL } from '../env';
 import { useT } from '../i18n';
 import { previewResalePrice } from '../lib/actions';
-import { isTestEvent, useEvents, useNow, type EventData } from '../lib/data';
+import { isTestEvent, useNow, type EventData } from '../lib/data';
+import { citiesOf, filmsFrom, inCity, isPlainEvent, nextOpen, readCity, saveCity, upcomingSlots, useCatalog, venuesFrom } from '../lib/venues';
+import { FilmCard, VenueCard } from '../components/Venue';
+import { IDining, IEvents, IFilm, IPlay } from '../components/Icons';
 import { href } from '../lib/router';
 import { useStats } from '../lib/stats';
 import { EventTicket } from '../components/EventTicket';
@@ -14,8 +17,8 @@ import { Spinner } from '../components/Spinner';
 export function Landing() {
   const t = useT();
   const now = useNow();
-  const events = useEvents(60);
-  const listed = (events.data ?? []).filter((e) => !isTestEvent(e));
+  const events = useCatalog();
+  const listed = (events.data ?? []).filter((e) => !isTestEvent(e) && isPlainEvent(e));
   const upcoming = listed.filter((e) => e.schedule.end > now && !e.status.cancelled).sort((a, b) => a.schedule.start - b.schedule.start);
   const sample = listed.find(
     (e) => !e.free && !e.status.cancelled && e.rules.capCode >= 1 && e.rules.capCode <= 6 && now < e.schedule.start - e.rules.resaleCutoff - 3600,
@@ -49,6 +52,8 @@ export function Landing() {
         </div>
         <ScalperDemo sample={sample} loading={events.isLoading} />
       </section>
+
+      <GoOut />
 
       <StatStrip />
 
@@ -241,5 +246,121 @@ function StatStrip() {
         ))}
       </div>
     </section>
+  );
+}
+
+/** District-style discovery: pick a city, then events, tables, courts and films, all on locked rules. */
+function GoOut() {
+  const t = useT();
+  const now = useNow();
+  const catalog = useCatalog();
+  const [city, setCity] = useState(readCity);
+  const all = (catalog.data ?? []).filter((e) => !isTestEvent(e));
+  const cities = citiesOf(all);
+  const here = all.filter((e) => inCity(e, city));
+  const dining = venuesFrom(here, 'dining').filter((v) => nextOpen(v.slots, now, 1).length);
+  const play = venuesFrom(here, 'play').filter((v) => nextOpen(v.slots, now, 1).length);
+  const films = filmsFrom(here).filter((f) => upcomingSlots(f.shows, now).length);
+  const weekEnd = now + 7 * 86_400;
+  const thisWeek = here
+    .filter((e) => isPlainEvent(e) && !e.status.cancelled && e.schedule.end > now && e.schedule.start < weekEnd)
+    .sort((a, b) => a.schedule.start - b.schedule.start);
+  const tiles = [
+    { to: '/events', cls: 'cat-events', icon: IEvents, title: t('Events', '活动'), sub: t('No scalpers, real refunds', '没有黄牛，退款有保障') },
+    { to: '/dining', cls: 'cat-dining', icon: IDining, title: t('Dining', '订餐'), sub: t('Deposits that come back', '押金可以退') },
+    { to: '/play', cls: 'cat-play', icon: IPlay, title: t('Play', '运动'), sub: t('Courts by the hour', '按小时订场') },
+    { to: '/movies', cls: 'cat-movie', icon: IFilm, title: t('Movies', '电影'), sub: t('Pick your seats', '自选座位') },
+  ];
+  return (
+    <section className="wrap section" aria-labelledby="goout">
+      <div className="section__head">
+        <h2 id="goout">{t('Go out', '出去玩')}</h2>
+        <div className="citybar">
+          <label htmlFor="home-city" className="small">
+            {t('City', '城市')}
+          </label>
+          <select
+            id="home-city"
+            className="select"
+            value={city}
+            onChange={(e) => {
+              setCity(e.target.value);
+              saveCity(e.target.value);
+            }}
+          >
+            <option value="">{t('Everywhere', '所有城市')}</option>
+            {cities.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+            {city && !cities.includes(city) && <option value={city}>{city}</option>}
+          </select>
+        </div>
+      </div>
+      <nav className="goout" aria-label={t('What to do', '玩什么')}>
+        {tiles.map((x) => (
+          <a key={x.to} className={x.cls} href={href(x.to)}>
+            <x.icon />
+            <b>{x.title}</b>
+            <span>{x.sub}</span>
+          </a>
+        ))}
+      </nav>
+
+      {catalog.isLoading ? (
+        <div className="grid grid--3" style={{ marginTop: '1.5rem' }}>
+          <div className="skeleton" />
+          <div className="skeleton" />
+          <div className="skeleton" />
+        </div>
+      ) : (
+        <>
+          {thisWeek.length > 0 && (
+            <Rail title={t('This week', '本周')} more={{ to: '/events', label: t('All events', '全部活动') }}>
+              {thisWeek.slice(0, 6).map((e) => (
+                <EventTicket key={e.id.toString()} ev={e} now={now} />
+              ))}
+            </Rail>
+          )}
+          {dining.length > 0 && (
+            <Rail title={t('Book a table', '订座')} more={{ to: '/dining', label: t('All restaurants', '全部餐厅') }}>
+              {dining.slice(0, 6).map((v) => (
+                <VenueCard key={v.key} v={v} now={now} />
+              ))}
+            </Rail>
+          )}
+          {play.length > 0 && (
+            <Rail title={t('Play tonight', '今晚运动')} more={{ to: '/play', label: t('All courts', '全部场地') }}>
+              {play.slice(0, 6).map((v) => (
+                <VenueCard key={v.key} v={v} now={now} />
+              ))}
+            </Rail>
+          )}
+          {films.length > 0 && (
+            <Rail title={t('Now showing', '正在上映')} more={{ to: '/movies', label: t('All movies', '全部电影') }} films>
+              {films.slice(0, 6).map((f) => (
+                <FilmCard key={f.film.id} f={f} now={now} />
+              ))}
+            </Rail>
+          )}
+        </>
+      )}
+      <p className="small muted" style={{ marginTop: '1.5rem' }}>
+        {t('Run a restaurant, a court or a screen?', '经营餐厅、球场或影院？')} <a href={href('/list/dining')}>{t('List your venue', '入驻你的场地')}</a>
+      </p>
+    </section>
+  );
+}
+
+function Rail({ title, more, films, children }: { title: string; more: { to: string; label: string }; films?: boolean; children: ReactNode }) {
+  return (
+    <div style={{ marginTop: '2rem' }}>
+      <div className="section__head" style={{ marginBottom: '0.9rem' }}>
+        <h3>{title}</h3>
+        <a href={href(more.to)}>{more.label}</a>
+      </div>
+      <div className={`rail${films ? ' rail--films' : ''}`}>{children}</div>
+    </div>
   );
 }

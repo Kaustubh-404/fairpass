@@ -42,7 +42,27 @@ export function EventPage({ id }: { id?: string }) {
         <div className="skeleton" style={{ minHeight: 280 }} />
       </div>
     );
-  return <EventView ev={q.data} />;
+  return <SlotRedirect ev={q.data} />;
+}
+
+/** A venue slot (table, court, screening) lives on its venue or film page; plain events render here. */
+function SlotRedirect({ ev }: { ev: EventData }) {
+  const target =
+    ev.meta.kind === 'movie' && ev.meta.film
+      ? `/movies/${ev.meta.film.id}?show=${ev.id}`
+      : (ev.meta.kind === 'dining' || ev.meta.kind === 'play') && ev.meta.place
+        ? `/v/${ev.rules.organizer}/${ev.meta.place.id}?slot=${ev.id}`
+        : undefined;
+  useEffect(() => {
+    if (target) location.replace(href(target));
+  }, [target]);
+  if (target)
+    return (
+      <div className="wrap page-head">
+        <div className="skeleton" style={{ minHeight: 280 }} />
+      </div>
+    );
+  return <EventView ev={ev} />;
 }
 
 function EventView({ ev }: { ev: EventData }) {
@@ -383,13 +403,26 @@ function Scenario({ ok, info, text }: { ok?: boolean; info?: boolean; text: stri
 
 // ------------------------------------------------------------------ buy
 
-function BuyPanel({ ev, st }: { ev: EventData; st: ReturnType<typeof saleState> }) {
+export function BuyPanel({
+  ev,
+  st,
+  heading,
+  seats,
+}: {
+  ev: EventData;
+  st: ReturnType<typeof saleState>;
+  /** Overrides the panel title (venues: "Book this table"). */
+  heading?: string;
+  /** Screenings: the seats picked on the seat map; the quantity follows them. */
+  seats?: string[];
+}) {
   const t = useT();
   const { lang } = useLang();
   const { address, isConnected, ctx } = useWallet();
   const connect = useConnectSheet();
   const [mode, setMode, gaslessOk] = useMode();
-  const [qty, setQty] = useState(1);
+  const [qtyPicked, setQty] = useState(1);
+  const qty = seats ? Math.max(1, seats.length) : qtyPicked;
   const run = useRun();
   const [result, setResult] = useState<TxResult>();
 
@@ -428,8 +461,10 @@ function BuyPanel({ ev, st }: { ev: EventData; st: ReturnType<typeof saleState> 
               : left < qty
                 ? [t(`Only ${left} left`, `只剩 ${left} 张`), undefined]
                 : [t('Not allowed right now', '现在不允许'), undefined];
-  const yes =
-    address && ev.rules.walletLimit
+  const isSlot = ev.meta.kind === 'dining' || ev.meta.kind === 'play';
+  const yes = isSlot
+    ? t(`Open · ${left} left`, `可预订 · 剩 ${left}`)
+    : address && ev.rules.walletLimit
       ? boughtN === 0
         ? t(`You can buy up to ${walletLeft}`, `你最多可买 ${walletLeft} 张`)
         : t(`You can buy ${walletLeft} more`, `你还能买 ${walletLeft} 张`)
@@ -441,7 +476,8 @@ function BuyPanel({ ev, st }: { ev: EventData; st: ReturnType<typeof saleState> 
         const c = await ctx();
         const ok = await previewSale(ev.id, qty, c.account);
         if (!ok) throw new Error(t('The locked rules do not allow this purchase right now.', '锁定的规则现在不允许这次购买。'));
-        const r = await buyTickets(c, ev, qty, mode);
+        if (seats && seats.length === 0) throw new Error(t('Pick your seats first.', '请先选座。'));
+        const r = await buyTickets(c, ev, qty, mode, seats);
         setResult(r);
         return r;
       },
@@ -486,12 +522,13 @@ function BuyPanel({ ev, st }: { ev: EventData; st: ReturnType<typeof saleState> 
   return (
     <section className="panel stack" aria-labelledby="buy">
       <div className="spread">
-        <h2 id="buy">{ev.free ? t('Get a ticket', '领票') : t('Tickets', '购票')}</h2>
+        <h2 id="buy">{heading ?? (ev.free ? t('Get a ticket', '领票') : t('Tickets', '购票'))}</h2>
         <span className="stub__mid num" style={{ fontSize: 'var(--fs-2xl)' }}>
           {ev.free ? t('Free', '免费') : `${formatAmount(ev.price)} ${ev.symbol}`}
         </span>
       </div>
 
+      {!seats && ev.rules.walletLimit !== 1 && (
       <div className="spread">
         <span className="small" id="qty-label">
           {t('How many', '数量')}
@@ -513,6 +550,7 @@ function BuyPanel({ ev, st }: { ev: EventData; st: ReturnType<typeof saleState> 
           </button>
         </div>
       </div>
+      )}
 
       <Stamp
         state={verdictOf(verdict)}

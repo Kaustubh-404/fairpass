@@ -381,7 +381,7 @@ p {
   background: var(--card);
   border-top: 2px dashed var(--line-strong);
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
 }
 .tabbar a {
@@ -2442,4 +2442,411 @@ details[open] > .disclose::before {
 .faq h2 {
   font-size: var(--fs-xl);
   margin-bottom: 0.5rem;
+}
+
+/* ================================================================== venues: dining, play, movies */
+
+.wrap--narrow {
+  max-width: 640px;
+}
+.cat-dining {
+  --stub-bg: var(--tang);
+}
+.cat-play {
+  --stub-bg: var(--mint);
+}
+.cat-movie {
+  --stub-bg: var(--sky);
+}
+
+/* day chips scroll sideways on a phone instead of wrapping into a wall */
+.seg--scroll {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  margin-inline: calc(-1 * var(--gutter));
+  padding-inline: var(--gutter);
+  scroll-padding-inline: var(--gutter);
+}
+.seg--scroll::-webkit-scrollbar {
+  display: none;
+}
+.seg--scroll button {
+  flex: none;
+}
+.seg .segbtn {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target);
+  padding: 0.35rem 0.95rem;
+  border-radius: 999px;
+  border: 1.5px solid var(--line-field);
+  background: var(--card);
+  font-weight: 650;
+  font-size: var(--fs-sm);
+  text-decoration: none;
+  color: var(--ink);
+}
+.seg .segbtn[aria-current='page'] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper);
+}
+
+/* time slots: a grid of small stubs */
+.slots {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(6.25rem, 1fr));
+  gap: 0.5rem;
+}
+.slot {
+  display: grid;
+  gap: 0.1rem;
+  min-height: 3.4rem;
+  padding: 0.45rem 0.5rem;
+  border-radius: 10px;
+  border: 1.5px solid var(--line-field);
+  background: var(--card);
+  color: var(--ink);
+  text-align: center;
+  cursor: pointer;
+  transition: transform 120ms var(--ease-out);
+}
+.slot:active:not([disabled]) {
+  transform: scale(0.97);
+}
+.slot__time {
+  font-family: var(--f-display);
+  font-weight: 800;
+  font-size: 1.35rem;
+  line-height: 1;
+}
+.slot__left {
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+.slot[aria-pressed='true'] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper);
+}
+.slot[aria-pressed='true'] .slot__left {
+  color: inherit;
+}
+.slot[disabled] {
+  cursor: not-allowed;
+  border-style: dashed;
+  background: transparent;
+  color: var(--muted);
+}
+
+/* venue header: a coloured band in the venue's stub colour */
+.venuehead {
+  margin-block: 1.5rem 1.25rem;
+  padding: 1.25rem 1.25rem 1.1rem;
+  border-radius: var(--radius);
+  background: var(--stub-bg);
+  color: var(--ink-fixed);
+  background-image: radial-gradient(color-mix(in srgb, var(--ink-fixed) 14%, transparent) 1.2px, transparent 1.3px);
+  background-size: 9px 9px;
+}
+.venuehead h1 {
+  font-family: var(--f-display);
+  font-weight: 900;
+  font-size: clamp(2.2rem, 7vw, 3.4rem);
+  line-height: 0.95;
+  margin: 0.15rem 0 0.4rem;
+  overflow-wrap: anywhere;
+}
+.venuehead__kind {
+  font-size: var(--fs-xs);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.venuehead__facts {
+  font-weight: 600;
+}
+.venuehead__about {
+  max-width: 60ch;
+  margin-top: 0.4rem;
+}
+.venuehead .muted,
+.venuehead a {
+  color: var(--ink-fixed);
+}
+
+/* films: typographic posters, no artwork */
+.filmgrid {
+  display: grid;
+  gap: 1.25rem 1rem;
+  grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+}
+.filmcard {
+  display: grid;
+  gap: 0.5rem;
+  color: var(--ink);
+  text-decoration: none;
+}
+.filmcard:active .filmposter {
+  transform: scale(0.98);
+}
+.filmcard__title {
+  font-weight: 700;
+  line-height: 1.2;
+}
+.filmposter {
+  position: relative;
+  aspect-ratio: 2 / 3;
+  border-radius: 12px;
+  padding: 0.8rem;
+  display: grid;
+  align-content: end;
+  gap: 0.35rem;
+  overflow: hidden;
+  background: var(--sky);
+  color: var(--ink-fixed);
+  background-image:
+    radial-gradient(color-mix(in srgb, var(--ink-fixed) 18%, transparent) 1.2px, transparent 1.3px),
+    linear-gradient(180deg, transparent 40%, color-mix(in srgb, var(--pink) 45%, var(--sky)));
+  background-size: 9px 9px, 100% 100%;
+  box-shadow: var(--shadow);
+  transition: transform 160ms var(--ease-out);
+}
+.filmposter__title {
+  font-family: var(--f-display);
+  font-weight: 900;
+  font-size: clamp(1.5rem, 5vw, 2rem);
+  line-height: 0.92;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+.filmposter__meta {
+  font-size: var(--fs-xs);
+  font-weight: 700;
+}
+.filmposter__sample {
+  position: absolute;
+  top: 0.6rem;
+  left: 0.6rem;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  background: var(--ink-fixed);
+  color: #fff;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.filmposter--lg {
+  width: min(11rem, 40vw);
+}
+.filmposter--lg .filmposter__title {
+  font-size: clamp(1.6rem, 6vw, 2.3rem);
+}
+.filmhead {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: end;
+  gap: 1.25rem;
+  margin-block: 1.5rem 1.25rem;
+}
+.filmhead h1 {
+  font-family: var(--f-display);
+  font-weight: 900;
+  font-size: clamp(2rem, 7vw, 3.4rem);
+  line-height: 0.95;
+}
+
+/* seat map */
+.seatmap {
+  display: grid;
+  gap: 0.75rem;
+  justify-items: center;
+}
+.seatmap__screen {
+  width: 80%;
+  padding-bottom: 0.3rem;
+  border-bottom: 3px solid var(--line-strong);
+  border-radius: 0 0 50% 50% / 0 0 12px 12px;
+  text-align: center;
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+.seatmap__rows {
+  display: grid;
+  gap: 0.3rem;
+  width: min(100%, 25rem);
+}
+/* rows are a grid, so ten seats always fit the panel: seats shrink on a narrow phone */
+.seatmap__row {
+  display: grid;
+  grid-template-columns: 1rem repeat(var(--cols, 10), minmax(0, 1fr));
+  gap: 0.3rem;
+  align-items: center;
+}
+.seatmap__label {
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  color: var(--muted);
+}
+.seat {
+  width: 100%;
+  max-width: 2rem;
+  aspect-ratio: 1;
+  min-height: 0;
+  padding: 0;
+  justify-self: center;
+  border-radius: 7px 7px 4px 4px;
+  border: 1.5px solid var(--line-field);
+  background: var(--card);
+  color: var(--muted);
+  font-size: 0.66rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 120ms var(--ease-out);
+}
+.seat:active:not([disabled]) {
+  transform: scale(0.92);
+}
+.seat[aria-pressed='true'],
+.seat[data-on] {
+  background: var(--pink);
+  border-color: var(--pink);
+  color: var(--ink-fixed);
+}
+.seat[disabled]:not([aria-pressed='true']),
+.seat[data-taken] {
+  background: var(--card-2);
+  border-color: transparent;
+  color: transparent;
+  cursor: not-allowed;
+}
+.seat--key {
+  display: inline-block;
+  width: 0.9rem;
+  max-width: none;
+  height: 0.9rem;
+  vertical-align: -2px;
+  cursor: default;
+}
+.seatmap__key {
+  display: flex;
+  gap: 1rem;
+}
+
+/* Splitpay progress: one segment per share */
+.splitbar {
+  display: flex;
+  gap: 4px;
+}
+.splitbar span {
+  flex: 1;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--card-2);
+  transition: background-color 200ms var(--ease-out);
+}
+.splitbar span[data-paid] {
+  background: var(--go-solid);
+}
+
+/* home: going-out tiles */
+.goout {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.75rem;
+}
+@media (min-width: 760px) {
+  .goout {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+.goout a {
+  position: relative;
+  display: grid;
+  align-content: space-between;
+  min-height: 7.5rem;
+  padding: 0.9rem 1rem;
+  border-radius: var(--radius);
+  background: var(--stub-bg);
+  color: var(--ink-fixed);
+  text-decoration: none;
+  background-image: radial-gradient(color-mix(in srgb, var(--ink-fixed) 16%, transparent) 1.2px, transparent 1.3px);
+  background-size: 9px 9px;
+  transition: transform 140ms var(--ease-out);
+}
+.goout a:active {
+  transform: scale(0.98);
+}
+.goout b {
+  font-family: var(--f-display);
+  font-weight: 900;
+  font-size: clamp(1.7rem, 5vw, 2.2rem);
+  line-height: 0.95;
+}
+.goout span {
+  font-size: var(--fs-xs);
+  font-weight: 650;
+  max-width: 22ch;
+}
+.goout svg {
+  position: absolute;
+  top: 0.85rem;
+  right: 0.85rem;
+  width: 26px;
+  height: 26px;
+}
+.cat-events {
+  --stub-bg: var(--pink);
+}
+.citybar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  margin-bottom: 1rem;
+}
+.rail {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(17.5rem, 1fr);
+  gap: 1rem;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  padding-bottom: 0.5rem;
+  scrollbar-width: thin;
+}
+.rail > * {
+  scroll-snap-align: start;
+}
+.rail--films {
+  grid-auto-columns: 9.5rem;
+}
+@media (min-width: 980px) {
+  .rail {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(3, 1fr);
+    overflow: visible;
+  }
+  .rail--films {
+    grid-template-columns: repeat(6, 1fr);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .slot,
+  .seat,
+  .goout a,
+  .filmposter,
+  .splitbar span {
+    transition: none;
+  }
+}
+@media (hover: hover) {
+  .slot:hover:not([disabled]):not([aria-pressed='true']),
+  .seat:hover:not([disabled]):not([aria-pressed='true']) {
+    border-color: var(--ink);
+  }
 }

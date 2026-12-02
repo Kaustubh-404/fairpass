@@ -6,56 +6,8 @@ import { deployment } from '../env';
 import { fp, publicClient, relayerHealthy, tickets } from './client';
 import { useEffect, useState } from 'react';
 
-export type Category = 'meetup' | 'concert' | 'workshop' | 'sports' | 'other';
-export const CATEGORIES: Category[] = ['meetup', 'concert', 'workshop', 'sports', 'other'];
-
-/** Organizer-supplied metadata. Untrusted: every field is coerced and length-capped here. */
-export interface EventMeta {
-  description: string;
-  venue: string;
-  city?: string;
-  online?: boolean;
-  link?: string;
-  image?: string;
-  category?: Category;
-  lang?: 'en' | 'zh';
-  /** Optional display name the organizer typed. Plain metadata: the address is the real identity. */
-  organizer?: string;
-}
-
-const str = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, max) : '');
-const httpsUrl = (v: unknown) => {
-  const s = str(v, 512).trim();
-  try {
-    const u = new URL(s);
-    return u.protocol === 'https:' ? u.toString() : undefined;
-  } catch {
-    return undefined;
-  }
-};
-
-export function parseMeta(raw: string): EventMeta {
-  let j: Record<string, unknown> = {};
-  try {
-    const v = JSON.parse(raw);
-    if (v && typeof v === 'object' && !Array.isArray(v)) j = v as Record<string, unknown>;
-  } catch {
-    /* not JSON: treat the whole string as a description */
-    return { description: str(raw, 4096), venue: '' };
-  }
-  const cat = str(j.category, 16) as Category;
-  return {
-    description: str(j.description, 4096),
-    venue: str(j.venue, 160),
-    city: str(j.city, 80) || undefined,
-    online: j.online === true,
-    link: httpsUrl(j.link),
-    image: httpsUrl(j.image),
-    category: CATEGORIES.includes(cat) ? cat : undefined,
-    lang: j.lang === 'zh' ? 'zh' : j.lang === 'en' ? 'en' : undefined,
-    organizer: str(j.organizer, 80).trim() || undefined,
-  };
-}
+export { CATEGORIES, parseMeta, type Category, type EventMeta } from '@fairpass/shared';
+import { parseMeta, type EventMeta } from '@fairpass/shared';
 
 /** Events titled "[test] …" are rehearsal events: reachable by URL and on the organizer's
  *  dashboard, but left out of public lists. */
@@ -165,7 +117,8 @@ export const useEventsOf = (organizer: Address | undefined) =>
     enabled: !!organizer,
     queryFn: async () => {
       const ids = await publicClient.readContract({ ...fp(), functionName: 'eventsOf', args: [organizer!] });
-      const evs = await Promise.all([...ids].reverse().map(fetchEvent));
+      // The newest 300 (venue slots can number in the hundreds).
+      const evs = await Promise.all([...ids].reverse().slice(0, 300).map(fetchEvent));
       return evs;
     },
   });

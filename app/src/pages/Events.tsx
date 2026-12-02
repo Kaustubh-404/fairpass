@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import { useT } from '../i18n';
-import { CATEGORIES, isTestEvent, useEvents, useNow, type Category } from '../lib/data';
+import { CATEGORIES, isTestEvent, useNow, type Category } from '../lib/data';
+import { isPlainEvent, useCatalog } from '../lib/venues';
 import { href, useRoute } from '../lib/router';
 import { EventTicket } from '../components/EventTicket';
 
 export function Events() {
   const t = useT();
   const now = useNow();
-  const events = useEvents(200);
+  const events = useCatalog();
   const [q, setQ] = useState('');
   const [cat, setCat] = useState<Category | 'all'>('all');
   const [when, setWhen] = useState<'upcoming' | 'past'>('upcoming');
@@ -22,7 +23,7 @@ export function Events() {
   // Rehearsal ("[test] …") events stay off the public list; #/events?test=1 shows them too.
   const withTests = useRoute().query.get('test') === '1';
   const list = (events.data ?? [])
-    .filter((e) => withTests || !isTestEvent(e))
+    .filter((e) => isPlainEvent(e) && (withTests || !isTestEvent(e)))
     .filter((e) => (when === 'upcoming' ? e.schedule.end >= now : e.schedule.end < now))
     .filter((e) => cat === 'all' || (e.meta.category ?? 'other') === cat)
     .filter((e) => !needle || [e.title, e.meta.venue, e.meta.city, e.meta.description].join(' ').toLowerCase().includes(needle))

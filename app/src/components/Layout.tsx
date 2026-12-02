@@ -6,7 +6,7 @@ import { useLang, useT } from '../i18n';
 import { href } from '../lib/router';
 import { useTheme } from '../lib/theme';
 import { useWallet } from '../lib/wallet';
-import { IEvents, IMoon, IStage, ISun, ISwap, ITicket, Mark } from './Icons';
+import { IDining, IEvents, IFilm, IMoon, IPlay, IStage, ISun, ITicket, Mark } from './Icons';
 import { WalletButton } from './Wallet';
 
 export function Layout({ path, children }: { path: string; children: ReactNode }) {
@@ -15,12 +15,15 @@ export function Layout({ path, children }: { path: string; children: ReactNode }
   const theme = useTheme();
   const { wrongChain } = useWallet();
   const { switchChain, isPending } = useSwitchChain();
-  const nav = [
-    { to: '/events', label: t('Events', '活动'), icon: IEvents, match: ['/events', '/e/'] },
-    { to: '/market', label: t('Resale', '转售'), icon: ISwap, match: ['/market'] },
-    { to: '/me', label: t('My tickets', '我的票'), icon: ITicket, match: ['/me'] },
-    { to: '/org', label: t('Organize', '办活动'), icon: IStage, match: ['/org', '/create', '/scan'] },
-  ];
+  const events = { to: '/events', label: t('Events', '活动'), icon: IEvents, match: ['/events', '/e/', '/market'] };
+  const dining = { to: '/dining', label: t('Dining', '订餐'), icon: IDining, match: ['/dining', '/pay/', '/split/'] };
+  const play = { to: '/play', label: t('Play', '运动'), icon: IPlay, match: ['/play'] };
+  const movies = { to: '/movies', label: t('Movies', '电影'), icon: IFilm, match: ['/movies'] };
+  const me = { to: '/me', label: t('My tickets', '我的票'), icon: ITicket, match: ['/me'] };
+  const org = { to: '/org', label: t('Organize', '办活动'), icon: IStage, match: ['/org', '/create', '/scan', '/list'] };
+  const nav = [events, dining, play, movies, { ...me, label: t('Tickets', '我的票') }, org];
+  // Phones: five tabs; Organize lives in the header, footer and home page there.
+  const tabs = [events, dining, play, movies, { ...me, label: t('Tickets', '票') }];
   const current = (m: string[]) => m.some((p) => path === p || path.startsWith(p.endsWith('/') ? p : `${p}/`));
   const skip = (
     <a className="skip" href="#main" onClick={(e) => (e.preventDefault(), document.getElementById('main')?.focus())}>
@@ -117,6 +120,8 @@ export function Layout({ path, children }: { path: string; children: ReactNode }
           <a href={href('/verify')}>{t('Verify the chips', '验证规则芯片')}</a>
           <a href={href('/stats')}>{t('Public numbers', '公开数据')}</a>
           <a href={href('/create')}>{t('Create an event', '创建活动')}</a>
+          <a href={href('/list/dining')}>{t('List your venue', '入驻场地')}</a>
+          <a href={href('/market')}>{t('Resale market', '转售市场')}</a>
           <a href={explorerAddress(deployment.fairpass)} target="_blank" rel="noreferrer noopener">
             {t('Contract', '合约')}
           </a>
@@ -124,7 +129,7 @@ export function Layout({ path, children }: { path: string; children: ReactNode }
         </div>
       </footer>
       <nav className="tabbar" aria-label={t('Main', '主导航')}>
-        {nav.map((n) => (
+        {tabs.map((n) => (
           <a key={n.to} href={href(n.to)} aria-current={current(n.match) ? 'page' : undefined}>
             <n.icon />
             {n.label}

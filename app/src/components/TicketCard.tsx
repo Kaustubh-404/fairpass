@@ -7,6 +7,7 @@ import { doorPassTime, isLive, postponeRefundsOpen, ticketPhase, type TicketPhas
 import { fmtDateTime, fmtDay, fmtDayMonth } from '../lib/format';
 import { href } from '../lib/router';
 import { useLang, useT } from '../i18n';
+import { catOf } from '../lib/venues';
 
 export interface Pill {
   text: string;
@@ -60,7 +61,7 @@ export function TicketCard({ ticket, ev }: { ticket: TicketData; ev: EventData }
   const s = useTicketStatus(ticket, ev);
   const passNow = isLive(s.phase) && doorPassTime(ev, s.now);
   return (
-    <article className={`ticket cat-${ev.meta.category ?? 'other'}${s.tone}`}>
+    <article className={`ticket ${catOf(ev)}${s.tone}`}>
       <div className="ticket__body">
         <a className="ticket__title ticket__link" href={href(`/me/${ticket.id}`)}>
           {ev.title}

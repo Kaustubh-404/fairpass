@@ -1,5 +1,8 @@
-import { useQueries } from '@tanstack/react-query';
+import { useQueries, useQuery } from '@tanstack/react-query';
 import { formatAmount } from '@fairpass/shared';
+import { relayer } from '../lib/client';
+import { dayLabel, dayStart, isPlainEvent, timeLabel, venuePath, venuesFrom, type Venue } from '../lib/venues';
+import { KIND_CLASS } from '../components/Venue';
 import { useLang, useT } from '../i18n';
 import { previewPayout, releasePayout } from '../lib/actions';
 import { useEventsOf, useNow, type EventData } from '../lib/data';
@@ -17,7 +20,10 @@ export default function Org() {
   const { address, isConnected } = useWallet();
   const q = useEventsOf(address);
   const connect = useConnectSheet();
-  const evs = q.data ?? [];
+  const everything = q.data ?? [];
+  // Venue time slots are grouped per venue below; the rows here are plain events.
+  const evs = everything.filter(isPlainEvent);
+  const venues = venuesFrom(everything);
   // Which ended events can pay out right now (a free read per event).
   const payouts = useQueries({
     queries: evs.map((e) => ({
@@ -67,7 +73,7 @@ export default function Org() {
         </div>
       ) : q.isLoading ? (
         <div className="skeleton" />
-      ) : !evs.length ? (
+      ) : !evs.length && !venues.length ? (
         <div className="empty">
           <p>{t('You have not created an event with this wallet yet.', '你还没有用这个钱包创建过活动。')}</p>
           <a className="btn btn--primary" href={href('/create')}>
@@ -75,7 +81,9 @@ export default function Org() {
           </a>
         </div>
       ) : (
-        (['live', 'ready', 'upcoming', 'past'] as Group[])
+        <>
+        {venues.length > 0 && <VenuesSection venues={venues} />}
+        {(['live', 'ready', 'upcoming', 'past'] as Group[])
           .filter((g) => grouped[g].length)
           .map((g) => (
             <section key={g} className="orgsection" aria-labelledby={`org-${g}`}>
@@ -86,9 +94,134 @@ export default function Org() {
                 ))}
               </div>
             </section>
-          ))
+          ))}
+        </>
       )}
     </div>
+  );
+}
+
+/** Restaurants, courts and screens: bookings, today's slots (with a scanner each), payouts and bills. */
+function VenuesSection({ venues }: { venues: Venue[] }) {
+  const t = useT();
+  const { address } = useWallet();
+  const bills = useQuery({
+    queryKey: ['billsTo', address],
+    enabled: !!address,
+    refetchInterval: 15_000,
+    queryFn: () => relayer.bills({ to: address! }),
+  });
+  return (
+    <section className="orgsection" aria-labelledby="org-venues">
+      <div className="spread">
+        <h2 id="org-venues">{t('Your venues', '你的场地')}</h2>
+        <a className="btn btn--sm" href={href('/list/dining')}>
+          {t('Add times', '添加时段')}
+        </a>
+      </div>
+      <div className="stack" style={{ ['--gap' as string]: '0.75rem' }}>
+        {venues.map((v) => (
+          <VenueRow key={v.key} v={v} billsIn={(bills.data ?? []).filter((b) => b.venue === v.place.id)} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function VenueRow({ v, billsIn }: { v: Venue; billsIn: { value: string; at: number }[] }) {
+  const t = useT();
+  const { lang } = useLang();
+  const now = useNow();
+  const [mode] = useMode();
+  const { ctx } = useWallet();
+  const run = useRun();
+  const upcoming = v.slots.filter((s) => !s.status.cancelled && s.schedule.end > now);
+  const today = upcoming.filter((s) => s.schedule.doorsOpen - 86_400 <= now);
+  const booked = upcoming.reduce((n, s) => n + s.status.sold, 0);
+  const escrow = v.slots.reduce((n, s) => n + s.status.escrow, 0n);
+  // Slots past their payout hold with money still held (venue presets have no attendance rule).
+  const ready = v.slots.filter((s) => !s.status.paidOut && !s.status.cancelled && s.status.escrow > 0n && now >= s.schedule.end + s.rules.holdSecs);
+  const symbol = v.slots[0]?.symbol ?? '';
+  const billSum = billsIn.reduce((n, b) => n + BigInt(b.value), 0n);
+  const releaseAll = () =>
+    run.run(
+      async () => {
+        const c = mode === 'direct' ? await ctx() : null;
+        let last;
+        for (const s of ready) last = await releasePayout(c, s.id, mode);
+        return last;
+      },
+      { toast: t('Payouts released', '已结算'), tx: (r) => r?.txHash },
+    );
+  return (
+    <article className="panel">
+      <div className="spread">
+        <div>
+          <h3 style={{ fontSize: 'var(--fs-xl)' }}>
+            <a href={href(venuePath(v))}>{v.place.name}</a>
+          </h3>
+          <p className="small muted">
+            <span className={`pill ${KIND_CLASS[v.kind]}`} style={{ background: 'var(--stub-bg)', color: 'var(--ink-fixed)' }}>
+              {v.kind === 'dining' ? t('Restaurant', '餐厅') : v.kind === 'play' ? t('Courts', '球场') : t('Screen', '影厅')}
+            </span>{' '}
+            {[v.place.area, v.city].filter(Boolean).join(', ')}
+          </p>
+        </div>
+      </div>
+      <dl className="inlinestats">
+        <div>
+          <dt>{t('upcoming slots', '待开始时段')}</dt>
+          <dd>{upcoming.length}</dd>
+        </div>
+        <div>
+          <dt>{t('booked', '已预订')}</dt>
+          <dd>{booked}</dd>
+        </div>
+        <div>
+          <dt>{t(`${symbol} held`, `${symbol} 托管中`)}</dt>
+          <dd>{formatAmount(escrow)}</dd>
+        </div>
+        {billsIn.length > 0 && (
+          <div>
+            <dt>{t(`bills paid (${symbol})`, `已付账单（${symbol}）`)}</dt>
+            <dd>{formatAmount(billSum)}</dd>
+          </div>
+        )}
+      </dl>
+      {today.length > 0 && (
+        <div className="stack" style={{ marginTop: '0.75rem', ['--gap' as string]: '0.4rem' }}>
+          <b className="small">{t('Today and tomorrow', '今天和明天')}</b>
+          <div className="row" style={{ gap: '0.4rem' }}>
+            {today.slice(0, 12).map((s) => (
+              <a key={s.id.toString()} className="btn btn--sm" href={href(`/scan/${s.id}`)} title={t('Open the door scanner for this time', '打开这个时段的检票')}>
+                {dayStart(s.schedule.start) === dayStart(now) ? '' : `${dayLabel(dayStart(s.schedule.start), now, lang)} `}
+                {timeLabel(s.schedule.start, lang)} · {s.status.sold}/{s.rules.capacity}
+              </a>
+            ))}
+          </div>
+          <p className="xs muted">{t('Tap a time to scan guests in for it.', '点一个时段，为该时段的客人检票。')}</p>
+        </div>
+      )}
+      {ready.length > 0 && (
+        <div className="stack" style={{ marginTop: '0.75rem', ['--gap' as string]: '0.5rem' }}>
+          <button className="btn btn--primary" disabled={run.busy} onClick={releaseAll}>
+            {t(`Release ${ready.length} payout${ready.length === 1 ? '' : 's'}`, `释放 ${ready.length} 笔结算`)}
+          </button>
+          {run.busy && <Working />}
+          <ErrorNote text={run.error} />
+        </div>
+      )}
+      <div className="row" style={{ marginTop: '0.75rem' }}>
+        <a className="btn btn--ink btn--sm" href={href(venuePath(v))}>
+          {t('Venue page', '场地页面')}
+        </a>
+        {v.kind === 'dining' && (
+          <a className="btn btn--sm" href={href(`/pay/${v.organizer}/${v.place.id}`)}>
+            {t('Bill payment page', '买单页面')}
+          </a>
+        )}
+      </div>
+    </article>
   );
 }
 

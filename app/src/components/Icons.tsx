@@ -85,3 +85,12 @@ export const Mark = (p: P) => (
     <path d="M9.5 10.5v1.5M12 10.5v1.5M14.5 10.5v1.5M9.5 20v1.5M12 20v1.5M14.5 20v1.5" stroke="var(--ink)" strokeWidth="1.4" />
   </svg>
 );
+export const IDining = (p: P) => (
+  <svg {...base} {...p}><path d="M7 3v8a2 2 0 0 0 2 2v8M7 3v5M11 3v5a2 2 0 0 1-2 2M17 3c-1.7 1.2-2.5 3.4-2.5 6.5V13h2.5v8" /></svg>
+);
+export const IPlay = (p: P) => (
+  <svg {...base} {...p}><circle cx="12" cy="12" r="9" /><path d="M5.6 6.2c3.2 1.4 5 3.6 5.4 6.6M18.4 6.2c-3.2 1.4-5 3.6-5.4 6.6M5 15.5c2.4-.9 4.6-.9 7 0s4.6.9 7 0" /></svg>
+);
+export const IFilm = (p: P) => (
+  <svg {...base} {...p}><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4" /></svg>
+);

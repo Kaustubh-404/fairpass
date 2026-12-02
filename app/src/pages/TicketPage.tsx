@@ -31,6 +31,8 @@ import { Sheet } from '../components/Sheet';
 import { Stamp, verdictOf } from '../components/Stamp';
 import { useTicketStatus } from '../components/TicketCard';
 import { useConnectSheet } from '../components/Wallet';
+import { catOf } from '../lib/venues';
+import { useTakenSeats } from '../components/SeatMap';
 
 /**
  * Tickets refunded in this session: the token is burned, so the page shows a receipt instead. The
@@ -140,13 +142,15 @@ function TicketView({ ticket, ev }: { ticket: TicketData; ev: EventData }) {
   // Cancelled and ended tickets carry their refund on the stub itself.
   const canRefund = !ev.free && !ticket.used && (s.phase === 'upcoming' || s.phase === 'newdate' || s.phase === 'doors' || s.phase === 'listed');
   const amount = `${formatAmount(ticket.refundValue)} ${ev.symbol}`;
+  const seats = useTakenSeats(ev.id, ev.meta.kind === 'movie');
+  const seat = seats.data?.byTicket[ticket.id.toString()];
 
   return (
     <div className="wrap" style={{ maxWidth: 760 }}>
       <div className="page-head" style={{ paddingBottom: '0.5rem' }}>
         <BackToTickets />
       </div>
-      <article className={`ticket ticket--v cat-${ev.meta.category ?? 'other'}${s.tone}`}>
+      <article className={`ticket ticket--v ${catOf(ev)}${s.tone}`}>
         <div className="ticket__body" style={{ padding: '1.25rem' }}>
           <div className="spread">
             <div className="row" style={{ gap: '0.4rem' }}>
@@ -173,6 +177,12 @@ function TicketView({ ticket, ev }: { ticket: TicketData; ev: EventData }) {
           <dl className="kv" style={{ marginTop: '0.5rem' }}>
             <dt>{t('Holder', '持有人')}</dt>
             <dd className="num">{mine ? t('You', '你') : short(ticket.holder)}</dd>
+            {seat && (
+              <>
+                <dt>{t('Seat', '座位')}</dt>
+                <dd className="num">{seat}</dd>
+              </>
+            )}
             {!ev.free && !ticket.used && (
               <>
                 <dt>{t('Refund value', '可退金额')}</dt>

@@ -13,6 +13,7 @@ import {
   type WalletClient,
 } from 'viem';
 import {
+  billNonce,
   buyNonce,
   explainError,
   FAIRPASS_TYPES,
@@ -22,6 +23,7 @@ import {
   RECEIVE_WITH_AUTHORIZATION_TYPES,
   resaleNonce,
   tokenDomain,
+  TRANSFER_WITH_AUTHORIZATION_TYPES,
   type AuthJson,
   type RelayAction,
   type RelayRequests,
@@ -169,7 +171,7 @@ export async function previewGift(holder: Address, ticketId: bigint, to: Address
 
 // ------------------------------------------------------------------ primary sale
 
-export async function buyTickets(ctx: Ctx, ev: EventData, qty: number, mode: Mode): Promise<TxResult> {
+export async function buyTickets(ctx: Ctx, ev: EventData, qty: number, mode: Mode, seats?: string[]): Promise<TxResult> {
   const cost = ev.price * BigInt(qty);
   if (ev.free) return claimFree(ctx, ev, qty, mode);
   if (mode === 'gasless') {
@@ -177,7 +179,7 @@ export async function buyTickets(ctx: Ctx, ev: EventData, qty: number, mode: Mod
     const salt = randomSalt();
     const nonce = buyNonce(deployment.fairpass, ev.id, qty, ctx.account, salt, chain.id);
     const auth = await signAuth(ctx, ev.token, cost, nonce);
-    const res = await relayer.relay('buy', { eventId: ev.id.toString(), qty, buyer: ctx.account, salt, auth }).catch(() => {
+    const res = await relayer.relay('buy', { eventId: ev.id.toString(), qty, buyer: ctx.account, salt, auth, seats }).catch(() => {
       throw new Error('The gas-free service is unreachable. Try again, or pay the gas from your wallet.');
     });
     if (!res.ok) throw new Error(res.error);
@@ -385,6 +387,62 @@ export async function createEvent(ctx: Ctx, p: EventParams, title: string, metad
   const [log] = parseEventLogs({ abi: FairPassAbi, logs: receipt.logs, eventName: 'EventCreated' });
   if (!log) throw new Error('Event created, but its number could not be read. Check your dashboard.');
   return log.args.eventId;
+}
+
+// ------------------------------------------------------------------ venue slots
+
+export const createSlotsData = (p: EventParams, offsets: number[], title: string, metadata: string) =>
+  fpData('createSlots', [p, offsets, title, metadata]);
+
+/** Dry-run createSlots; returns a human reason or null if it would pass. */
+export async function checkCreateSlots(account: Address, p: EventParams, offsets: number[], title: string, metadata: string) {
+  try {
+    await publicClient.call({ account, to: deployment.fairpass, data: createSlotsData(p, offsets, title, metadata) });
+    return null;
+  } catch (e) {
+    return explainError(e);
+  }
+}
+
+/** Creates the slots of one batch in a single transaction; returns their event ids. */
+export async function createSlots(ctx: Ctx, p: EventParams, offsets: number[], title: string, metadata: string): Promise<bigint[]> {
+  const { receipt } = await sendTx(ctx, deployment.fairpass, createSlotsData(p, offsets, title, metadata));
+  return parseEventLogs({ abi: FairPassAbi, logs: receipt.logs, eventName: 'EventCreated' }).map((l) => l.args.eventId);
+}
+
+// ------------------------------------------------------------------ bills
+
+/**
+ * Pays a venue's bill straight to the venue's wallet. Gasless: an EIP-3009 transfer signature whose
+ * nonce is bound to the bill reference, submitted by the relayer. Direct: a plain token transfer.
+ */
+export async function payBill(
+  ctx: Ctx,
+  token: StableToken,
+  to: Address,
+  value: bigint,
+  ref: string,
+  venue: string | undefined,
+  mode: Mode,
+): Promise<TxResult> {
+  if (mode === 'gasless') {
+    const salt = randomSalt();
+    const nonce = billNonce(token.address, to, value, ctx.account, ref, salt, chain.id);
+    const validBefore = deadline(3600);
+    const sig = await ctx.wallet.signTypedData({
+      account: ctx.account,
+      domain: tokenDomain(token, chain.id),
+      types: TRANSFER_WITH_AUTHORIZATION_TYPES,
+      primaryType: 'TransferWithAuthorization',
+      message: { from: ctx.account, to, value, validAfter: 0n, validBefore, nonce },
+    });
+    const { r, s, v, yParity } = parseSignature(sig);
+    const auth: AuthJson = { validAfter: '0', validBefore: validBefore.toString(), v: Number(v ?? (yParity === 0 ? 27n : 28n)), r, s };
+    return { txHash: await relay('pay', { token: token.address, from: ctx.account, to, value: value.toString(), ref, venue, salt, auth }) };
+  }
+  const data = encodeFunctionData({ abi: erc20Abi, functionName: 'transfer', args: [to, value] });
+  const { hash } = await sendTx(ctx, token.address, data);
+  return { txHash: hash };
 }
 
 export const setStaff = (ctx: Ctx, eventId: bigint, staff: Address, allowed: boolean) =>

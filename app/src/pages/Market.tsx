@@ -14,6 +14,7 @@ import { Sheet } from '../components/Sheet';
 import { Stamp, verdictOf } from '../components/Stamp';
 import { FirstTime, useConnectSheet } from '../components/Wallet';
 import { FaucetButton } from '../components/Faucet';
+import { catOf } from '../lib/venues';
 
 interface Item {
   ticket: TicketData;
@@ -87,7 +88,7 @@ function Listing({ item, onBuy }: { item: Item; onBuy: () => void }) {
   const withinCap = ticket.listedPrice <= max;
   const own = sameAddr(address, item.seller);
   return (
-    <article className={`ticket cat-${ev.meta.category ?? 'other'}`}>
+    <article className={`ticket ${catOf(ev)}`}>
       <div className="ticket__body">
         <a className="ticket__title" href={href(`/e/${ev.id}`)} style={{ textDecoration: 'none' }}>
           {ev.title}

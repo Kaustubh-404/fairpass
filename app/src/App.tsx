@@ -17,11 +17,18 @@ const Scan = lazy(() => import('./pages/Scan'));
 const Verify = lazy(() => import('./pages/Verify'));
 const Stats = lazy(() => import('./pages/Stats'));
 const Help = lazy(() => import('./pages/Help'));
+const Venues = lazy(() => import('./pages/Venues'));
+const VenuePage = lazy(() => import('./pages/VenuePage'));
+const Movies = lazy(() => import('./pages/Movies').then((m) => ({ default: m.Movies })));
+const FilmPage = lazy(() => import('./pages/Movies').then((m) => ({ default: m.FilmPage })));
+const Pay = lazy(() => import('./pages/Pay'));
+const Split = lazy(() => import('./pages/Pay').then((m) => ({ default: m.Split })));
+const CreateVenue = lazy(() => import('./pages/CreateVenue'));
 
 export function App() {
   const route = useRoute();
   const t = useT();
-  const [a, b] = route.parts;
+  const [a, b, c, d] = route.parts;
 
   const first = useRef(true);
   // A new page: back to the top, and focus moves to it for keyboard and screen-reader users (not on
@@ -43,9 +50,15 @@ export function App() {
       verify: ['Verify the chips', '验证芯片'],
       stats: ['Public numbers', '公开数据'],
       help: ['How FairPass works', 'FairPass 怎么用'],
+      dining: ['Dining', '订餐厅'],
+      play: ['Play', '订场地'],
+      movies: ['Movies', '电影'],
+      list: ['List your venue', '入驻场地'],
+      pay: ['Pay the bill', '买单'],
+      split: ['Split the bill', 'AA 买单'],
     };
     const tt = a ? titles[a] : undefined;
-    if (a !== 'e') document.title = tt ? `${t(tt[0], tt[1])} · FairPass` : t('FairPass: tickets with locked rules', 'FairPass：规则锁定的门票');
+    if (a !== 'e' && a !== 'v' && !(a === 'movies' && b)) document.title = tt ? `${t(tt[0], tt[1])} · FairPass` : t('FairPass: tickets with locked rules', 'FairPass：规则锁定的门票');
   }, [route.path, a, t]);
 
   if (deploymentError) {
@@ -74,6 +87,14 @@ export function App() {
   else if (a === 'verify') page = <Verify />;
   else if (a === 'stats') page = <Stats />;
   else if (a === 'help') page = <Help />;
+  else if (a === 'dining') page = <Venues kind="dining" />;
+  else if (a === 'play') page = <Venues kind="play" />;
+  else if (a === 'v') page = <VenuePage organizer={b} placeId={c} />;
+  else if (a === 'movies' && b) page = <FilmPage filmId={b} />;
+  else if (a === 'movies') page = <Movies />;
+  else if (a === 'pay') page = <Pay organizer={b} placeId={c} />;
+  else if (a === 'split') page = <Split organizer={b} placeId={c} refId={d} />;
+  else if (a === 'list') page = <CreateVenue kind={b} />;
   else page = <NotFound />;
 
   return (
