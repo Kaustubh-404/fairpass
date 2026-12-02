@@ -1,0 +1,24 @@
+{
+  "name": "@fairpass/agent",
+  "private": true,
+  "type": "module",
+  "description": "FairPass MCP server: lets AI agents search, explain and book FairPass events and venue slots.",
+  "scripts": {
+    "start": "node src/server.ts",
+    "stdio": "node src/server.ts --stdio",
+    "dev": "node --watch src/server.ts",
+    "test": "node --test test/unit.test.ts test/tools.test.ts",
+    "test:live": "node test/live.ts",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@fairpass/shared": "workspace:*",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "viem": "^2.38.0",
+    "zod": "^4.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^5.9.0"
+  }
+}
